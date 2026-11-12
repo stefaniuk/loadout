@@ -282,10 +282,6 @@ The hook sees only the skills that the agent loads with the `skill` tool:
   refuse every call while the hook is broken. When a session or a subagent
   starts, it tells the agent that no mode is enforced, so the agent can tell
   you.
-- In the Copilot harness, a `PreToolUse` command that cannot start at all denies
-  the call. Each hook entry therefore sets `cwd` to the repository root and has
-  a PowerShell command that prints `{}`, so on Windows no mode is enforced and
-  every skill stays usable.
 - Copilot hooks are in preview. The tests use events in the format the VS Code
   Local harness sends. Confirm the hook in your harness with a new session.
 

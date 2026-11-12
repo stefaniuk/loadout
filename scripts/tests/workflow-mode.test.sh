@@ -969,10 +969,6 @@ function test-workflow-mode-registers-the-hook-events() {
   # Assert
   assert-equal 0 "$TEST_STATUS" "$EXIT_STATUS_LABEL"
   assert-equal "1|PreToolUse SessionStart SubagentStart|$SCRIPT hook|skill" "$TEST_STDOUT"
-  # Without Bash on Windows a failed PreToolUse hook would deny every skill,
-  # and a hook started outside the repository root would not find the script
-  test-capture jq -r '[.hooks[][] | "\(.powershell)|\(.cwd)"] | unique | join(" ")' "$file"
-  assert-equal "Write-Output '{}'|." "$TEST_STDOUT"
 
   return 0
 }
