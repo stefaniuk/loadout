@@ -2,8 +2,8 @@
 
 set -euo pipefail
 
-# Check <what> in the selected files with <tool>. It runs <tool> natively when
-# installed, otherwise in a Docker container.
+# Check <what> in the selected files with <tool>. It runs in Docker by default,
+# or natively when FORCE_USE_DOCKER=false and <tool> is installed.
 #
 # Usage:
 #   $ [options] ./scripts/<area>/<script-name>.sh
@@ -13,8 +13,8 @@ set -euo pipefail
 #       Check mode, default is 'working-tree-changes'
 #   BRANCH_NAME=other-branch-than-main
 #       Branch to compare with, default is 'origin/main'
-#   FORCE_USE_DOCKER=true
-#       Run in a Docker container, default is 'false'
+#   FORCE_USE_DOCKER=false
+#       Opt out of Docker when <tool> is installed
 #   VERBOSE=true
 #       Show all the executed commands, default is 'false'
 #
@@ -29,18 +29,21 @@ set -euo pipefail
 
 # ==============================================================================
 
+# shellcheck disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/../quality/git-files.lib.sh"
+# shellcheck disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/../docker/docker.lib.sh"
+
 # Check the selected files in native or Docker mode.
 function main() {
 
   cd "$(git rev-parse --show-toplevel)"
 
-  # shellcheck disable=SC1091
-  source ./scripts/quality/git-files.lib.sh
   local -a files=()
   quality-collect-git-files files "${check:-working-tree-changes}" '*.ext' || return "$?"
 
   if [[ ${#files[@]} -gt 0 ]]; then
-    if command -v toolname > /dev/null 2>&1 && ! is-arg-true "${FORCE_USE_DOCKER:-false}"; then
+    if command -v toolname > /dev/null 2>&1 && ! is-arg-true "${FORCE_USE_DOCKER:-true}"; then
       run-tool-natively "${files[@]}" || return "$?"
     else
       run-tool-in-docker "${files[@]}" || return "$?"
@@ -66,9 +69,6 @@ function run-tool-natively() {
 # Arguments:
 #   $@=[files to check, relative to the repository root]
 function run-tool-in-docker() {
-
-  # shellcheck disable=SC1091
-  source ./scripts/docker/docker.lib.sh
 
   local image
   image=$(name=org/toolname docker-get-image-version-and-pull) || return "$?"

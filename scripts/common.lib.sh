@@ -10,7 +10,7 @@ set -euo pipefail
 # Usage:
 #   $ source ./common.lib.sh
 
-# Begin/end markers for managed .gitignore content
+# Begin/end markers for managed ignore content and the legacy .gitignore block
 GITIGNORE_BEGIN_MARKER="# >>> loadout managed content - DO NOT EDIT BELOW THIS LINE >>>"
 GITIGNORE_END_MARKER="# <<< loadout managed content - DO NOT EDIT ABOVE THIS LINE <<<"
 LOADOUT_MAKEFILE_MODULE_PATH="scripts/loadout.ext.mk"
@@ -41,7 +41,7 @@ CONDITIONALLY_OWNED_PATHS=(
 )
 
 # Paths that apply overwrites even when the destination tracks them, as
-# repository-template does. Their .gitignore entry is commented out for such a
+# repository-template does. Their ignore entry is commented out for such a
 # destination and revert restores the tracked version from git.
 TRACKED_OVERWRITTEN_PATHS=(
   ".github/copilot-instructions.md"
@@ -105,6 +105,88 @@ function normalise-destination-path() {
   fi
 
   printf '%s\n' "${destination}"
+
+  return 0
+}
+
+# Resolve a destination repository's info/exclude path when the destination is
+# the worktree root. The path is relative to the destination when Git returns
+# a relative path, including in linked worktrees.
+# Arguments:
+#   $1=[destination directory path]
+function destination-info-exclude-file() {
+
+  local destination="$1"
+  local prefix exclude_file
+
+  prefix="$(git -C "${destination}" rev-parse --show-prefix 2> /dev/null)" || return 1
+  [[ -z "${prefix}" ]] || return 1
+
+  exclude_file="$(git -C "${destination}" rev-parse --git-path info/exclude 2> /dev/null)" || return 1
+  if [[ "${exclude_file}" != /* ]]; then
+    exclude_file="${destination}/${exclude_file}"
+  fi
+  printf '%s\n' "${exclude_file}"
+
+  return 0
+}
+
+# Remove a loadout-managed ignore block, preserving all other rules.
+# Arguments:
+#   $1=[ignore file path]
+#   $2=[remove file when empty, default is 'false']
+function remove-managed-ignore-block() {
+
+  local file="$1"
+  local remove_empty_file="${2:-false}"
+  local temp_file
+
+  [[ -f "${file}" ]] || return 0
+  grep -qF "${GITIGNORE_BEGIN_MARKER}" "${file}" || return 0
+
+  temp_file="$(mktemp)" || return "$?"
+  awk -v begin="${GITIGNORE_BEGIN_MARKER}" -v end="${GITIGNORE_END_MARKER}" '
+    $0 == begin { skip = 1; next }
+    $0 == end { skip = 0; next }
+    !skip { print }
+  ' "${file}" > "${temp_file}" || { rm -f "${temp_file}"; return 1; }
+  sed -i '' -e :a -e '/^\n*$/{$d;N;ba' -e '}' "${temp_file}" 2> /dev/null || \
+    sed -i -e :a -e '/^\n*$/{$d;N;ba' -e '}' "${temp_file}"
+
+  if [[ -s "${temp_file}" ]] || [[ "${remove_empty_file}" != "true" ]]; then
+    mv "${temp_file}" "${file}" || return "$?"
+  else
+    rm -f "${temp_file}" "${file}"
+    print-info "Removed empty ignore file ${file}"
+  fi
+
+  return 0
+}
+
+# Replace the loadout-managed ignore block without changing other rules.
+# Arguments:
+#   $1=[ignore file path]
+#   $2=[rendered ignore rules]
+function update-managed-ignore-block() {
+
+  local file="$1"
+  local source_content="$2"
+
+  if [[ -f "${file}" ]] && grep -qF "${GITIGNORE_BEGIN_MARKER}" "${file}"; then
+    print-info "Updating loadout managed content in ${file}"
+    remove-managed-ignore-block "${file}" || return "$?"
+  else
+    print-info "Adding loadout managed content to ${file}"
+  fi
+
+  if [[ -s "${file}" ]]; then
+    printf '\n' >> "${file}"
+  fi
+  {
+    printf '%s\n' "${GITIGNORE_BEGIN_MARKER}"
+    printf '%s\n' "${source_content}"
+    printf '%s\n' "${GITIGNORE_END_MARKER}"
+  } >> "${file}" || return "$?"
 
   return 0
 }

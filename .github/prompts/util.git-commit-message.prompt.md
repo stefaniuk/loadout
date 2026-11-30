@@ -72,6 +72,17 @@ explicitly with `BASE_REF` when needed.
 
 ---
 
+## Commit authorship and attribution (non-negotiable) 👤
+
+- Never add, suggest, or emit a `Co-authored-by` trailer. In particular, do
+  not use `Co-authored-by: Copilot`.
+- The generated commit message must contain only the subject and body required
+  by this prompt, with no Copilot attribution or other additional authorship
+  metadata.
+- When the commit is created, preserve the repository's configured Git
+  identity as the sole author and committer. Do not override `user.name`,
+  `user.email`, author metadata, or committer metadata.
+
 ## Discovery (run before writing) 🔍
 
 ### A. Capture a bounded evidence report
@@ -229,6 +240,9 @@ Omit the `Testing` and `Breaking changes` lines entirely when they do not apply.
   re-reading the diff.
 - Ground every statement in the **staged** diff; if evidence is missing, record
   **Unknown from code – {suggested action}**.
+- Do not add or suggest `Co-authored-by: Copilot` or any other Copilot
+  attribution trailer. The commit must use only the author and committer
+  configured in Git.
 - If nothing is staged, do not invent a commit: output **"No staged changes –
   nothing to commit."** and stop.
 - Ensure the branch suggestion covers both cases: re-affirm or improve the

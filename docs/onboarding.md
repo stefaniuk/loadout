@@ -126,13 +126,14 @@ What gets copied:
 - `docs/adr/ADR-nnn_Any_Decision_Record_Template.md`,
   `docs/adr/Technology_Recommendations.md` and `docs/adr/Tech_Radar.md`
 - `.copilot/analysis/.gitignore`
+- Managed ignore rules in the target repository's Git `info/exclude` file
 
 If the pull request template, the ADR template or
 `docs/adr/Technology_Recommendations.md` is already tracked in the target
 repository's own git history, as in a repository-template repository,
 `apply`/`import`/`revert` leave it alone entirely - the target repo, not
-loadout, owns that file - and the matching `.gitignore` entry is commented out
-for that repository.
+loadout, owns that file - and the matching `info/exclude` entry is commented
+out for that repository.
 
 The pull request template links `.github/CONTRIBUTING.md`. Add that file to a
 target that does not have one. Apply also removes the retired
@@ -211,7 +212,7 @@ set.
 | `skills`       | `.github/skills/` (plus tech skills when language flags are set)                                                                                                                    |
 | `specify`      | `.specify/memory`, `.specify/scripts/python`, `.specify/templates`                                                                                                                  |
 | `docs`         | `docs/adr/` template, Technology Recommendations + Tech Radar                                                                                                                       |
-| `project`      | Project glue: `.github/copilot-instructions.md`, `PULL_REQUEST_TEMPLATE.md`, `.vscode/settings.json`, `.gitignore`, `.copilot/analysis/.gitignore`, hook scripts                    |
+| `project`      | Project glue: `.github/copilot-instructions.md`, `PULL_REQUEST_TEMPLATE.md`, `.vscode/settings.json`, `.git/info/exclude`, `.copilot/analysis/.gitignore`, hook scripts             |
 | `speckit`      | Narrows `skills` to `speckit-*` and `prompts` to `review.speckit-*` files, and pulls in the `.specify/*` content. Combine with `skills` or `prompts` to widen back to the full set. |
 
 Examples:
@@ -237,6 +238,13 @@ profiles:
 
 For full argument details see `scripts/apply.sh --help` and the `apply` target
 in the [Makefile](../Makefile).
+
+Apply stores managed ignore rules in the target repository's Git metadata at
+the path reported by `git rev-parse --git-path info/exclude`. It does not add
+new rules to the working-tree `.gitignore`. A destination must be a Git
+worktree root to receive repository-local rules. Reapply migrates the old
+managed `.gitignore` block, and revert removes managed blocks from both places.
+Rules in the target's `.gitignore` take precedence and can re-include a path.
 
 ## Revert
 

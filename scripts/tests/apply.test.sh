@@ -52,12 +52,19 @@ function main() {
 
   cd "$(git rev-parse --show-toplevel)"
 
+  # A git hook's GIT_INDEX_FILE and GIT_DIR must not reach scratch repositories
+  local var
+  while IFS= read -r var; do
+    unset -v "$var"
+  done < <(git rev-parse --local-env-vars)
+
   test-apply-suite-setup
   local tests=( \
     test-apply-no-args-fails \
     test-apply-empty-dest-fails \
     test-apply-normalises-escaped-space-destination \
     test-apply-default-copies-expected-artefacts \
+    test-apply-uses-repository-local-excludes \
     test-apply-default-excludes-tech-files \
     test-apply-all-copies-all-tech-files \
     test-apply-tauri-auto-enables-rust-typescript-reactjs \
@@ -72,7 +79,7 @@ function main() {
     test-revert-removes-all-managed-artefacts \
     test-revert-restores-template-destination-to-clean-state \
     test-apply-skips-existing-singletons \
-    test-apply-updates-existing-gitignore-managed-section \
+    test-apply-migrates-legacy-gitignore-managed-section \
     test-apply-respects-git-tracked-destination-owned-files \
     test-revert-respects-destination-owned-adr-template \
     test-apply-removes-legacy-hook-files \
@@ -132,6 +139,12 @@ function test-apply-suite-setup() {
   MAKE_REVERT_DEST="${TEMP_DIR}/_make_revert"
   MAKE_LEGACY_DEST="${TEMP_DIR}/_make_legacy"
   MAKE_UNSUPPORTED_DEST="${TEMP_DIR}/_make_unsupported"
+
+  mkdir -p "${DEFAULT_DEST}" "${REVERT_DEST}" "${GITIGNORE_DEST}" "${SUBSET_PROJECT_DEST}"
+  git -C "${DEFAULT_DEST}" init -q
+  git -C "${REVERT_DEST}" init -q
+  git -C "${GITIGNORE_DEST}" init -q
+  git -C "${SUBSET_PROJECT_DEST}" init -q
 
   # Pre-build all destinations in parallel.
   (./scripts/apply.sh "${DEFAULT_DEST}" > /dev/null 2>&1) &
@@ -193,7 +206,8 @@ function test-apply-suite-setup() {
     ./scripts/apply.sh "${MAKE_PATCH_DEST}" > /dev/null 2>&1) &
   (create-template-destination "${MAKE_REAPPLY_DEST}" && \
     ./scripts/apply.sh "${MAKE_REAPPLY_DEST}" > /dev/null 2>&1 && \
-    cp "${MAKE_REAPPLY_DEST}/.gitignore" "${MAKE_REAPPLY_DEST}/.gitignore.first" && \
+    exclude_file="$(destination-exclude-file "${MAKE_REAPPLY_DEST}")" && \
+    cp "${exclude_file}" "${exclude_file}.first" && \
     ./scripts/apply.sh "${MAKE_REAPPLY_DEST}" > /dev/null 2>&1) &
   (create-template-destination "${MAKE_REVERT_DEST}" && \
     ./scripts/apply.sh "${MAKE_REVERT_DEST}" > /dev/null 2>&1 && \
@@ -291,19 +305,92 @@ function test-apply-default-copies-expected-artefacts() {
   cmp -s docs/adr/Technology_Recommendations.md "${d}/docs/adr/Technology_Recommendations.md" || return 1
   [[ -f "${d}/.copilot/analysis/.gitignore" ]] || return 1
   [[ "$(find "${d}/docs" -maxdepth 1 -mindepth 1 -type d | wc -l | tr -d ' ')" -eq 1 ]] || return 1
-  # .gitignore
-  [[ -f "${d}/.gitignore" ]] || return 1
-  grep -qF "loadout managed content" "${d}/.gitignore" || return 1
+  # Repository-local excludes
+  [[ ! -e "${d}/.gitignore" ]] || return 1
+  local exclude_file
+  exclude_file="$(destination-exclude-file "${d}")"
+  grep -qF "loadout managed content" "${exclude_file}" || return 1
   # Hooks
   [[ "$(ls -A "${d}/.github/hooks")" == "workflow-mode.json" ]] || return 1
   cmp -s .github/hooks/workflow-mode.json "${d}/.github/hooks/workflow-mode.json" || return 1
-  grep -qxF ".github/hooks/workflow-mode.json" "${d}/.gitignore" || return 1
+  grep -qxF ".github/hooks/workflow-mode.json" "${exclude_file}" || return 1
   [[ ! -f "${d}/hooks.json" ]] || return 1
   [[ -x "${d}/scripts/hooks/workflow-mode.sh" ]] || return 1
   cmp -s scripts/hooks/workflow-mode.jq "${d}/scripts/hooks/workflow-mode.jq" || return 1
   cmp -s scripts/hooks/workflow-modes.yaml "${d}/scripts/hooks/workflow-modes.yaml" || return 1
   [[ ! -e "${d}/scripts/hooks/workflow-mode.lib.sh" ]] || return 1
   [[ ! -e "${d}/scripts/hooks/stop-gate.sh" ]] || return 1
+  return 0
+}
+
+function test-apply-uses-repository-local-excludes() {
+
+  local root="${TEMP_DIR}/repository-local-excludes"
+  local dest="${root}/destination" other="${root}/other"
+  local exclude first_exclude
+
+  mkdir -p "${dest}" "${other}/.github/agents"
+  git -C "${dest}" init -q
+  git -C "${other}" init -q
+  printf '%s\n' "custom-ignore-rule" \
+    "# >>> loadout managed content - DO NOT EDIT BELOW THIS LINE >>>" \
+    "old-managed-content" \
+    "# <<< loadout managed content - DO NOT EDIT ABOVE THIS LINE <<<" \
+    > "${dest}/.gitignore"
+  printf '%s\n' "custom-exclude-rule" > "${dest}/.git/info/exclude"
+  : > "${other}/.github/agents/README.md"
+
+  ./scripts/apply.sh "${dest}" > /dev/null 2>&1 || return 1
+  ! grep -qF "loadout managed content" "${dest}/.gitignore" || return 1
+  grep -qxF "custom-ignore-rule" "${dest}/.gitignore" || return 1
+
+  exclude=$(git -C "${dest}" rev-parse --git-path info/exclude)
+  [[ "${exclude}" == /* ]] || exclude="${dest}/${exclude}"
+  grep -qxF "custom-exclude-rule" "${exclude}" || return 1
+  grep -qF "loadout managed content" "${exclude}" || return 1
+  git -C "${dest}" -c core.excludesFile=/dev/null \
+    check-ignore -q --no-index .github/agents/README.md || return 1
+
+  first_exclude="${root}/exclude.first"
+  cp "${exclude}" "${first_exclude}"
+  ./scripts/apply.sh "${dest}" > /dev/null 2>&1 || return 1
+  cmp -s "${exclude}" "${first_exclude}" || return 1
+  if git -C "${other}" -c core.excludesFile=/dev/null \
+    check-ignore -q --no-index .github/agents/README.md; then
+    return 1
+  fi
+  local worktree_main="${root}/worktree-main" worktree_linked="${root}/worktree-linked"
+  local linked_exclude main_exclude
+  mkdir -p "${worktree_main}"
+  git -C "${worktree_main}" init -q
+  git -C "${worktree_main}" -c user.name="Loadout Test" \
+    -c user.email="test@example.com" commit --allow-empty -q -m "seed"
+  git -C "${worktree_main}" worktree add -q -b loadout-excludes "${worktree_linked}"
+  ./scripts/apply.sh "${worktree_linked}" > /dev/null 2>&1 || { echo "apply failed in linked worktree"; return 1; }
+  linked_exclude="$(destination-exclude-file "${worktree_linked}")"
+  main_exclude="$(destination-exclude-file "${worktree_main}")"
+  [[ "${linked_exclude}" == "${main_exclude}" ]] || { printf 'exclude paths differ: %s vs %s\n' "${linked_exclude}" "${main_exclude}"; return 1; }
+  grep -qF "loadout managed content" "${linked_exclude}" || { echo "linked exclude lacks loadout block"; return 1; }
+  [[ ! -e "${worktree_linked}/.gitignore" ]] || { echo "apply created linked .gitignore"; return 1; }
+  bash ./scripts/revert.sh --dest "${worktree_linked}" > /dev/null 2>&1 || { echo "revert failed in linked worktree"; return 1; }
+  ! grep -qF "loadout managed content" "${linked_exclude}" || { echo "revert left linked exclude block"; return 1; }
+
+  bash ./scripts/revert.sh --dest "${dest}" > /dev/null 2>&1 || return 1
+  grep -qxF "custom-exclude-rule" "${exclude}" || return 1
+  ! grep -qF "loadout managed content" "${exclude}" || return 1
+  grep -qxF "custom-ignore-rule" "${dest}/.gitignore" || return 1
+
+  local plain="${root}/plain" parent="${root}/parent"
+  mkdir -p "${plain}" "${parent}/nested"
+  ./scripts/apply.sh "${plain}" > /dev/null 2>&1 || return 1
+  [[ ! -e "${plain}/.gitignore" ]] || return 1
+
+  git -C "${parent}" init -q
+  printf '%s\n' "parent-custom-rule" > "${parent}/.git/info/exclude"
+  ./scripts/apply.sh "${parent}/nested" > /dev/null 2>&1 || return 1
+  [[ ! -e "${parent}/nested/.gitignore" ]] || return 1
+  grep -qxF "parent-custom-rule" "${parent}/.git/info/exclude" || return 1
+
   return 0
 }
 
@@ -393,11 +480,13 @@ function test-apply-clean-removes-previous-tech-files() {
 function test-apply-template-destination-installs-loadout-extension() {
 
   local d="${MAKE_PATCH_DEST}"
+  local exclude_file
+  exclude_file="$(destination-exclude-file "${d}")"
   grep -qxF "# loadout-managed: scripts/loadout.ext.mk" "${d}/scripts/loadout.ext.mk" || return 1
   [[ ! -e "${d}/scripts/loadout.mk" ]] || return 1
   # The template's init.mk loads the extension, so the Makefile stays untouched
   git -C "${d}" diff --quiet -- Makefile scripts/init.mk || return 1
-  grep -qxF "scripts/loadout.ext.mk" "${d}/.gitignore" || return 1
+  grep -qxF "scripts/loadout.ext.mk" "${exclude_file}" || return 1
   make -C "${d}" -n workflow-status > /dev/null 2>&1 || return 1
   # The installed script reads the installed modes
   (cd "${d}" && ./scripts/hooks/workflow-mode.sh status) | grep -qxF "Workflow mode: superpowers (default)" || return 1
@@ -407,30 +496,34 @@ function test-apply-template-destination-installs-loadout-extension() {
 function test-apply-template-destination-keeps-template-owned-files() {
 
   local d="${MAKE_PATCH_DEST}"
+  local exclude_file
+  exclude_file="$(destination-exclude-file "${d}")"
   # The template's upper-case pull request template is not duplicated
   local f
   for f in "${d}/.github"/*; do
     [[ "${f##*/}" != "pull_request_template.md" ]] || return 1
   done
   grep -qxF "template-pr-template" "${d}/.github/PULL_REQUEST_TEMPLATE.md" || return 1
-  grep -qF "# .github/PULL_REQUEST_TEMPLATE.md" "${d}/.gitignore" || return 1
-  grep -qF "# .github/pull_request_template.md" "${d}/.gitignore" || return 1
+  grep -qF "# .github/PULL_REQUEST_TEMPLATE.md" "${exclude_file}" || return 1
+  grep -qF "# .github/pull_request_template.md" "${exclude_file}" || return 1
   grep -qxF "template-adr-template" "${d}/docs/adr/ADR-nnn_Any_Decision_Record_Template.md" || return 1
   grep -qxF "template-technology-recommendations" "${d}/docs/adr/Technology_Recommendations.md" || return 1
-  grep -qF "# docs/adr/Technology_Recommendations.md" "${d}/.gitignore" || return 1
+  grep -qF "# docs/adr/Technology_Recommendations.md" "${exclude_file}" || return 1
   # The tracked copilot-instructions.md is overwritten, and not ignored
   grep -qF "## Workflow mode" "${d}/.github/copilot-instructions.md" || return 1
-  grep -qF "# .github/copilot-instructions.md" "${d}/.gitignore" || return 1
-  ! grep -qxF ".github/copilot-instructions.md" "${d}/.gitignore" || return 1
+  grep -qF "# .github/copilot-instructions.md" "${exclude_file}" || return 1
+  ! grep -qxF ".github/copilot-instructions.md" "${exclude_file}" || return 1
   return 0
 }
 
 function test-apply-reapply-is-idempotent-on-template-destination() {
 
   local d="${MAKE_REAPPLY_DEST}"
+  local exclude_file
+  exclude_file="$(destination-exclude-file "${d}")"
   git -C "${d}" diff --quiet -- Makefile scripts/init.mk || return 1
-  cmp -s "${d}/.gitignore" "${d}/.gitignore.first" || return 1
-  [[ "$(grep -cF "loadout managed content - DO NOT EDIT BELOW" "${d}/.gitignore")" -eq 1 ]] || return 1
+  cmp -s "${exclude_file}" "${exclude_file}.first" || return 1
+  [[ "$(grep -cF "loadout managed content - DO NOT EDIT BELOW" "${exclude_file}")" -eq 1 ]] || return 1
   return 0
 }
 
@@ -466,6 +559,9 @@ function test-revert-removes-all-managed-artefacts() {
   [[ ! -f "${d}/.github/copilot-instructions.md" ]] || return 1
   [[ ! -f "${d}/docs/adr/Technology_Recommendations.md" ]] || return 1
   [[ ! -f "${d}/hooks.json" ]] || return 1
+  local exclude_file
+  exclude_file="$(destination-exclude-file "${d}")"
+  ! grep -qF "loadout managed content" "${exclude_file}" || return 1
   if [[ -f "${d}/.gitignore" ]]; then
     ! grep -qF "loadout managed content" "${d}/.gitignore" || return 1
   fi
@@ -490,29 +586,34 @@ function test-apply-skips-existing-singletons() {
   return 0
 }
 
-function test-apply-updates-existing-gitignore-managed-section() {
+function test-apply-migrates-legacy-gitignore-managed-section() {
 
   local d="${GITIGNORE_DEST}"
+  local exclude_file
+  exclude_file="$(destination-exclude-file "${d}")"
   ! grep -q "old-managed-content" "${d}/.gitignore" || return 1
   grep -q "Custom rules" "${d}/.gitignore" || return 1
-  grep -qF "loadout managed content" "${d}/.gitignore" || return 1
+  ! grep -qF "loadout managed content" "${d}/.gitignore" || return 1
+  grep -qF "loadout managed content" "${exclude_file}" || return 1
   return 0
 }
 
 function test-apply-respects-git-tracked-destination-owned-files() {
 
   local d="${OWNED_FILES_DEST}"
+  local exclude_file
+  exclude_file="$(destination-exclude-file "${d}")"
   # Pre-existing, git-tracked files are left untouched, not overwritten.
   grep -q "custom-owned-pr-template" "${d}/.github/pull_request_template.md" || return 1
   grep -q "custom-owned-adr-template" "${d}/docs/adr/ADR-nnn_Any_Decision_Record_Template.md" || return 1
   # Their .gitignore entries are commented out for this destination only.
-  grep -qF "# .github/pull_request_template.md" "${d}/.gitignore" || return 1
-  grep -qF "# .github/PULL_REQUEST_TEMPLATE.md" "${d}/.gitignore" || return 1
-  grep -qF "# docs/adr/ADR-nnn_Any_Decision_Record_Template.md" "${d}/.gitignore" || return 1
+  grep -qF "# .github/pull_request_template.md" "${exclude_file}" || return 1
+  grep -qF "# .github/PULL_REQUEST_TEMPLATE.md" "${exclude_file}" || return 1
+  grep -qF "# docs/adr/ADR-nnn_Any_Decision_Record_Template.md" "${exclude_file}" || return 1
   grep -qx "custom-owned-technology-recommendations" "${d}/docs/adr/Technology_Recommendations.md" || return 1
-  grep -qF "# docs/adr/Technology_Recommendations.md" "${d}/.gitignore" || return 1
+  grep -qF "# docs/adr/Technology_Recommendations.md" "${exclude_file}" || return 1
   grep -qx '{"hooks":{"team":true}}' "${d}/.github/hooks/workflow-mode.json" || return 1
-  grep -qF "# .github/hooks/workflow-mode.json" "${d}/.gitignore" || return 1
+  grep -qF "# .github/hooks/workflow-mode.json" "${exclude_file}" || return 1
   # A skill directory the destination tracks is its own, even under a
   # retired loadout skill name
   grep -qx "team-owned-skill" "${d}/.github/skills/repository-template/SKILL.md" || return 1
@@ -520,8 +621,8 @@ function test-apply-respects-git-tracked-destination-owned-files() {
   [[ "$(list-pr-templates "${d}/.github")" == "pull_request_template.md" ]] || return 1
   # Tech_Radar.md is not in the conditionally-owned set, so it stays managed.
   [[ -f "${d}/docs/adr/Tech_Radar.md" ]] || return 1
-  grep -qF "docs/adr/Tech_Radar.md" "${d}/.gitignore" || return 1
-  ! grep -qF "# docs/adr/Tech_Radar.md" "${d}/.gitignore" || return 1
+  grep -qF "docs/adr/Tech_Radar.md" "${exclude_file}" || return 1
+  ! grep -qF "# docs/adr/Tech_Radar.md" "${exclude_file}" || return 1
   return 0
 }
 
@@ -687,7 +788,10 @@ function test-apply-subset-docs-only() {
 function test-apply-subset-project-only() {
 
   local d="${SUBSET_PROJECT_DEST}"
-  [[ -f "${d}/.gitignore" ]] || return 1
+  local exclude_file
+  exclude_file="$(destination-exclude-file "${d}")"
+  [[ ! -e "${d}/.gitignore" ]] || return 1
+  grep -qF "loadout managed content" "${exclude_file}" || return 1
   [[ -f "${d}/.copilot/analysis/.gitignore" ]] || return 1
   [[ -f "${d}/.github/copilot-instructions.md" ]] || return 1
   [[ "$(list-pr-templates "${d}/.github")" == "PULL_REQUEST_TEMPLATE.md" ]] || return 1
@@ -695,6 +799,25 @@ function test-apply-subset-project-only() {
   [[ ! -d "${d}/.github/prompts" ]] || return 1
   [[ ! -d "${d}/.github/instructions" ]] || return 1
   [[ ! -d "${d}/.github/skills" ]] || return 1
+  return 0
+}
+
+# Print the resolved info/exclude path for a destination Git repository.
+# Arguments:
+#   $1=[destination directory path]
+function destination-exclude-file() {
+
+  local destination="$1"
+  local exclude_file exclude_dir
+
+  exclude_file="$(git -C "${destination}" rev-parse --git-path info/exclude)" || return "$?"
+  if [[ "${exclude_file}" != /* ]]; then
+    exclude_file="${destination}/${exclude_file}"
+  fi
+  exclude_dir="$(cd "$(dirname "${exclude_file}")" && pwd -P)" || return "$?"
+  exclude_file="${exclude_dir}/$(basename "${exclude_file}")"
+  printf '%s\n' "${exclude_file}"
+
   return 0
 }
 

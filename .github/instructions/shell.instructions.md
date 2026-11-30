@@ -65,8 +65,8 @@ important rules even when context is tight.
 - [SH-QR-013] **Propagate failures**: end a failing call with `|| return "$?"`
   and never hide a failure with `|| true` ([SH-FN-010], [SH-ERR-002]).
 - [SH-QR-014] **Isolated tool containers**: run tool images pinned in
-  `mise.toml` with `--rm --platform linux/amd64 --network none` and a read-only
-  checkout mount, and document any network or write need ([SH-EXEC-009],
+  `mise.toml` with `--rm --platform "$DOCKER_PLATFORM" --network none` and a
+  read-only checkout mount, and document any network or write need ([SH-EXEC-009],
   [SH-EXEC-010], [SH-EXEC-016]).
 - [SH-QR-015] **The repository (based on the repository template) is the
   reference**: when a rule here and the repository's own scripts disagree,
@@ -274,13 +274,16 @@ Example, from
 [check-markdown-format.sh](../../scripts/quality/check-markdown-format.sh):
 
 ```bash
+# shellcheck disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/git-files.lib.sh"
+# shellcheck disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/../docker/docker.lib.sh"
+
 # Run markdown format checks in native or Docker mode.
 function main() {
 
   cd "$(git rev-parse --show-toplevel)"
 
-  # shellcheck disable=SC1091
-  source ./scripts/quality/git-files.lib.sh
   local -a files=()
   quality-collect-git-files files "${check:-working-tree-changes}" '*.md' || return "$?"
 
@@ -408,7 +411,7 @@ function main() {
 
   ```bash
   # shellcheck disable=SC2086
-  docker run --rm --platform linux/amd64 \
+  docker run --rm --platform "$DOCKER_PLATFORM" \
     ${args:-} \
     "${tag}"
   ```
@@ -418,7 +421,7 @@ function main() {
 
   ```bash
   # shellcheck disable=SC1091
-  source ./scripts/docker/docker.lib.sh
+  source "$(dirname "${BASH_SOURCE[0]}")/../docker/docker.lib.sh"
   ```
 
 ---
@@ -429,24 +432,26 @@ function main() {
 
 - [SH-EXEC-001] Tool wrapper scripts should support both native and Docker
   execution modes.
-- [SH-EXEC-002] Check for native tool availability with `command -v`, and fall
-  back to Docker when it is missing or when `FORCE_USE_DOCKER` is true:
+- [SH-EXEC-002] Use Docker by default. Run the native tool only when it is
+  installed and `FORCE_USE_DOCKER` is false:
 
   ```bash
-  if command -v toolname > /dev/null 2>&1 && ! is-arg-true "${FORCE_USE_DOCKER:-false}"; then
+  if command -v toolname > /dev/null 2>&1 && ! is-arg-true "${FORCE_USE_DOCKER:-true}"; then
     run-toolname-natively "$@" || return "$?"
   else
     run-toolname-in-docker "$@" || return "$?"
   fi
   ```
 
-- [SH-EXEC-003] Respect `FORCE_USE_DOCKER=true` to force Docker execution even
-  when native tool exists.
-- [SH-EXEC-004] For Docker execution, source the shared Docker library:
+- [SH-EXEC-003] Respect `FORCE_USE_DOCKER=false` as an opt-out when the native
+  tool is installed. This is not recommended for repository quality checks
+  because native tools have host access.
+- [SH-EXEC-004] For Docker execution, load the shared Docker library
+  ([SH-EXEC-007]):
 
   ```bash
   # shellcheck disable=SC1091
-  source ./scripts/docker/docker.lib.sh
+  source "$(dirname "${BASH_SOURCE[0]}")/../docker/docker.lib.sh"
   ```
 
 - [SH-EXEC-005] Pin every tool image in the `[_.docker]` table of `mise.toml` as
@@ -457,7 +462,7 @@ function main() {
   ```bash
   local image
   image=$(name=koalaman/shellcheck docker-get-image-version-and-pull) || return "$?"
-  docker run --rm --platform linux/amd64 \
+  docker run --rm --platform "$DOCKER_PLATFORM" \
     --network none \
     --volume "$PWD:/workdir:ro" \
     --workdir /workdir \
@@ -477,8 +482,9 @@ function main() {
 - [SH-EXEC-010] Forward only the environment variables the tool needs, by name,
   for example `--env GITHUB_ACTIONS --env NO_COLOR`. Never forward secrets into
   a tool container.
-- [SH-EXEC-011] `--platform linux/amd64` keeps results identical on every host.
-  On Apple silicon the image runs under emulation, which is slower but expected.
+- [SH-EXEC-011] Use `DOCKER_PLATFORM` from `scripts/docker/docker.mk` for
+  consistent platform selection. Its default is `linux/amd64`; Apple silicon
+  runs these images under emulation, which is slower but expected.
 
 ### 6.2 Directory handling
 
@@ -491,9 +497,17 @@ function main() {
   }
   ```
 
-- [SH-EXEC-007] Use relative paths from the repository root for consistency, and
-  source libraries from it, for example
-  `source ./scripts/quality/git-files.lib.sh`.
+- [SH-EXEC-007] Use relative paths from the repository root for consistency.
+  Load libraries at top level, directly after the divider that ends the
+  description block, relative to the file with
+  `"$(dirname "${BASH_SOURCE[0]}")/..."`. Loading then works from any working
+  directory and before any `cd`. Never load a library inside a function:
+
+  ```bash
+  # shellcheck disable=SC1091
+  source "$(dirname "${BASH_SOURCE[0]}")/git-files.lib.sh"
+  ```
+
 - [SH-EXEC-012] Select files through Git, never through `find` over the working
   tree. Shared check modes (`all`, `staged-changes`, `working-tree-changes`,
   `branch`) come from `quality-collect-git-files` in
@@ -721,16 +735,18 @@ is a complete example.
   [run-test-suites.sh](../../scripts/tests/run-test-suites.sh), which discovers
   every tracked, executable `*.test.sh` file under `scripts/` and runs the
   suites in parallel. A new suite needs no registration.
-- [SH-TST-006] Use a `main()` function that changes to the repository root,
-  sources the harness, sets the suite fixtures and passes every test name to
-  `test-run-suite`:
+- [SH-TST-006] Load the harness at top level, before the `readonly` constants
+  ([SH-EXEC-007]). Use a `main()` function that changes to the repository root,
+  sets the suite fixtures and passes every test name to `test-run-suite`:
 
   ```bash
+  # shellcheck disable=SC1091
+  source "$(dirname "${BASH_SOURCE[0]}")/../../tests/test.lib.sh"
+
   # Set up the suite fixtures and run every test.
   function main() {
 
     cd "$(git rev-parse --show-toplevel)"
-    source ./scripts/tests/test.lib.sh
 
     # The caller's options must not reach the script under test
     unset -v check file BRANCH_NAME FORCE_USE_DOCKER

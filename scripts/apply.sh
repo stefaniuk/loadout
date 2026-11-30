@@ -68,7 +68,9 @@ set -euo pipefail
 #   - Technology_Recommendations.md
 #   - Tech_Radar.md
 #   - .copilot/analysis/.gitignore
-#   - .gitignore content (managed section with begin/end markers)
+#   - Repository-local ignore rules in Git's info/exclude file
+#     (managed section with begin/end markers; also removes the old managed
+#     .gitignore block)
 #
 # Exit codes:
 #   0 - All files copied successfully
@@ -447,9 +449,9 @@ function copy-shared-resources() {
     subset-skip "hook-scripts"
   fi
   if [[ "${SUBSET_PROJECT}" == "true" ]]; then
-    update-gitignore "${destination}"
+    update-info-exclude "${destination}"
   else
-    subset-skip "gitignore"
+    subset-skip "ignore-rules"
   fi
 
   return 0
@@ -977,59 +979,21 @@ function render-gitignore-content() {
   return 0
 }
 
-# Update .gitignore with loadout managed content.
-# Creates .gitignore if it doesn't exist, or updates the managed section if
-# it does.
+# Update repository-local excludes and remove a legacy .gitignore block.
 # Arguments (provided as function parameters):
 #   $1=[destination directory path]
-function update-gitignore() {
+function update-info-exclude() {
 
-  local dest_gitignore="$1/.gitignore"
-  local source_content
-  source_content=$(render-gitignore-content "$1")
+  local destination="$1"
+  local exclude_file source_content
 
-  if [[ ! -f "${dest_gitignore}" ]]; then
-    # No .gitignore exists, create it with markers and content
-    print-info "Creating .gitignore with loadout managed content"
-    {
-      echo "${GITIGNORE_BEGIN_MARKER}"
-      echo "${source_content}"
-      echo "${GITIGNORE_END_MARKER}"
-    } > "${dest_gitignore}"
-  else
-    # .gitignore exists, check for existing managed content
-    if grep -qF "${GITIGNORE_BEGIN_MARKER}" "${dest_gitignore}"; then
-      # Remove existing managed content (between markers, inclusive)
-      print-info "Updating loadout managed content in .gitignore"
-      local temp_file
-      temp_file=$(mktemp)
-      awk -v begin="${GITIGNORE_BEGIN_MARKER}" -v end="${GITIGNORE_END_MARKER}" '
-        $0 == begin { skip = 1; next }
-        $0 == end { skip = 0; next }
-        !skip { print }
-      ' "${dest_gitignore}" > "${temp_file}"
-      # Remove trailing blank lines from temp file
-      sed -i '' -e :a -e '/^\n*$/{$d;N;ba' -e '}' "${temp_file}" 2>/dev/null || sed -i -e :a -e '/^\n*$/{$d;N;ba' -e '}' "${temp_file}"
-      # Write back with new managed content
-      {
-        cat "${temp_file}"
-        echo ""
-        echo "${GITIGNORE_BEGIN_MARKER}"
-        echo "${source_content}"
-        echo "${GITIGNORE_END_MARKER}"
-      } > "${dest_gitignore}"
-      rm -f "${temp_file}"
-    else
-      # No managed content exists, append it
-      print-info "Appending loadout managed content to .gitignore"
-      {
-        echo ""
-        echo "${GITIGNORE_BEGIN_MARKER}"
-        echo "${source_content}"
-        echo "${GITIGNORE_END_MARKER}"
-      } >> "${dest_gitignore}"
-    fi
+  remove-managed-ignore-block "${destination}/.gitignore" true || return "$?"
+  if ! exclude_file="$(destination-info-exclude-file "${destination}")"; then
+    print-info "Skipping repository-local excludes for non-root or non-Git destination ${destination}"
+    return 0
   fi
+  source_content="$(render-gitignore-content "${destination}")"
+  update-managed-ignore-block "${exclude_file}" "${source_content}" || return "$?"
 
   return 0
 }
@@ -1097,7 +1061,8 @@ Always copied (default/glue layer):
     Shell, Docker, Makefile instructions and prompts
     .copilot/analysis/.gitignore, ADR template, Technology_Recommendations.md,
     Tech_Radar.md
-    managed .gitignore section
+    managed rules in Git's info/exclude file
+    (also removes the legacy managed .gitignore section)
 
 Examples:
     $(basename "$0") /path/to/my-project

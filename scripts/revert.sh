@@ -207,24 +207,11 @@ function revert-shared-resources() {
     fi
   fi
 
-  # Remove managed .gitignore section
-  if [[ -f "${dest}/.gitignore" ]] && grep -qF "${GITIGNORE_BEGIN_MARKER}" "${dest}/.gitignore"; then
-    print-info "Removing loadout managed content from .gitignore"
-    local temp_file
-    temp_file=$(mktemp)
-    awk -v begin="${GITIGNORE_BEGIN_MARKER}" -v end="${GITIGNORE_END_MARKER}" '
-      $0 == begin { skip = 1; next }
-      $0 == end { skip = 0; next }
-      !skip { print }
-    ' "${dest}/.gitignore" > "${temp_file}"
-    # Remove trailing blank lines
-    sed -i '' -e :a -e '/^\n*$/{$d;N;ba' -e '}' "${temp_file}" 2>/dev/null || sed -i -e :a -e '/^\n*$/{$d;N;ba' -e '}' "${temp_file}"
-    if [[ -s "${temp_file}" ]]; then
-      mv "${temp_file}" "${dest}/.gitignore"
-    else
-      rm -f "${temp_file}" "${dest}/.gitignore"
-      print-info "Removed empty .gitignore"
-    fi
+  # Remove repository-local excludes and the legacy working-tree block.
+  remove-managed-ignore-block "${dest}/.gitignore" true
+  local exclude_file
+  if exclude_file="$(destination-info-exclude-file "${dest}")"; then
+    remove-managed-ignore-block "${exclude_file}"
   fi
 
   # Clean up empty parent directories

@@ -55,7 +55,7 @@ important rules even when context is tight.
 - [MK-QR-010] **Avoid common anti-patterns**: `|| true` without comment, large
   inline shell, hardcoded paths, unscoped `rm -rf` (§12).
 - [MK-QR-011] **The repository (based on the repository template) is the
-  reference**: `Makefile`, `scripts/init.mk`, `scripts/docker/docker.mk` and
+  reference**: `Makefile`, `scripts/init.mk`, `scripts/docker/docker.lib.mk` and
   [Use Bash and Make](../../docs/guides/template/Use_Bash_and_Make.md)
   show these
   rules applied; when they disagree with this file, follow them and correct this
@@ -195,24 +195,48 @@ Provide repository-standard targets so an engineer can operate the repo quickly:
 
 - [MK-STR-001] The root `Makefile` must be **thin**:
   - its first line is `include scripts/init.mk`, which brings in the Make
-    settings, `help`, the quality and toolchain targets, and
-    `scripts/docker/docker.mk`;
+    settings, `help`, the quality and toolchain targets,
+    `scripts/docker/docker.lib.mk` and, for a Makefile in the repository root,
+    every module;
   - it then defines only project-specific targets, followed by their
     `${VERBOSE}.SILENT:` list.
 - [MK-STR-002] Shared targets must live in `scripts/**/*.mk` modules where
   feasible.
-- [MK-STR-003] Required modules use `include`. Optional modules use `-include`.
+- [MK-STR-003] Load modules and libraries under `scripts/` with
+  `$(call include-once,<path under scripts/>)`, for example
+  `$(call include-once,backend/backend.lib.mk)`. A plain `include` does not
+  record the file, so a later `include-once` loads it again and redefines its
+  targets. Use `include`, or `-include` when the file is optional, only for
+  `scripts/init.mk` and for files outside `scripts/`.
 - [MK-STR-004] Reusable logic must live in scripts (for example
   `scripts/**/something.sh`) and be called from a wrapper target; do not embed
   large shell programs inside recipes.
 - [MK-STR-005] A module copied from another repository starts with a one-line
   marker naming its source, for example
-  `# loadout-managed: scripts/loadout.ext.mk`. Do not add "do not edit" banners.
-- [MK-STR-008] Add capabilities as extension modules. `scripts/init.mk` includes
-  every `*.ext.mk` file under `scripts/` in sorted order. Name only entry points
-  `*.ext.mk`, name helpers `*.lib.mk`, and never include one `*.ext.mk` from
-  another
-  ([Use Bash and Make](../../docs/guides/template/Use_Bash_and_Make.md)).
+  `# loadout-managed: scripts/loadout.mk`. Do not add "do not edit" banners.
+- [MK-STR-008] Add capabilities as modules. `scripts/init.mk` first loads
+  `scripts/docker/docker.lib.mk`. For a Makefile in the repository root, it then
+  loads every other `*.mk` file under `scripts/` sorted by full path, skipping
+  itself and `*.lib.mk` files. Name libraries `*.lib.mk` and load them with
+  `include-once` from each file that needs them. `include-once` loads a path at
+  most once per Make run, so libraries need no include guard. Only `init.mk` has
+  one: a repeated include is a silent no-op, and no recipe line in `init.mk` may
+  start with a Make conditional keyword such as `else`. Prefix a module's
+  targets and variables with the module name
+  ([Make modules](../../docs/guides/template/Use_Bash_and_Make.md#make-modules)).
+- [MK-STR-010] Keep reusable Make code under `scripts/`. An application or
+  service directory has its own `Makefile` that includes `scripts/init.mk`
+  relative to itself, via `$(dir $(lastword $(MAKEFILE_LIST)))`, and then names
+  the modules it uses with `include-once`. A service Makefile loads no other
+  module, so the lifecycle prerequisites of other modules stay out of it.
+- [MK-STR-011] Find files relative to the Make file, never the caller's
+  directory. Refer to repository files through the absolute
+  `$(REPOSITORY_ROOT_DIR)` and `$(REPOSITORY_SCRIPTS_DIR)`, quoted in recipes.
+  Shared repository work runs from `$(REPOSITORY_ROOT_DIR)`. Service work keeps
+  the directory `make` runs in. Recursive calls in shared code, modules and
+  service Makefiles use `$(MAKE) -C "$(CURDIR)" -f "$(MAKE_ENTRY_POINT)"`, so
+  they reach the same Makefile after a recipe changes directory. The root
+  `Makefile`'s own recipes may use a plain `$(MAKE)`.
 - [MK-STR-009] Keep the Make settings (`.DEFAULT_GOAL`, `.ONESHELL`,
   `.SHELLFLAGS`, `SHELL`, `.PHONY: *`) and the `help` implementation in
   `scripts/init.mk` only. Never repeat them in the root `Makefile` or a module.
@@ -341,6 +365,14 @@ Provide repository-standard targets so an engineer can operate the repo quickly:
 - [MK-VAR-007] Document precedence when variables can be set via multiple
   sources (command-line, environment, file). Prefer: command-line >
   environment > file > built-in default.
+- [MK-VAR-008] A module sets a shared setting for its own targets only, with its
+  target pattern, for example `orders-%: DOCKER_PLATFORM := linux/arm64`, and
+  calls the Docker targets through `$(MAKE)`. Never assign a shared setting
+  globally in a module. That changes every target without its own module value,
+  replaces other modules' values inside their recursive calls, and ignores the
+  environment. A module's value ranks above the environment and below the
+  command line
+  ([Platform architecture](../../docs/guides/template/Build_Docker_images.md#platform-architecture)).
 
 ---
 

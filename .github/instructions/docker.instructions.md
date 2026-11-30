@@ -801,8 +801,8 @@ and the image directory from `dir`, default
   with version substitutions and appended metadata.
 - [DF-LC-002] `make docker-lint` - runs hadolint over `Dockerfile.effective`
   (depends on `docker-bake-dockerfile`).
-- [DF-LC-003] `make docker-build` - builds the image for `linux/amd64` and tags
-  it with every version in `VERSION` and with `latest` (depends on
+- [DF-LC-003] `make docker-build` - builds the image for `DOCKER_PLATFORM` and
+  tags it with every version in `VERSION` and with `latest` (depends on
   `docker-lint`). The local `latest` tag is a convenience; deploy by version.
 - [DF-LC-004] `make docker-run` - runs the built image locally.
 - [DF-LC-005] `make docker-push` - pushes the image to the registry.
@@ -822,9 +822,9 @@ and the image directory from `dir`, default
 
 ### 13.3 Platform
 
-- [DF-LC-010] Build and run images for `linux/amd64`, so a container behaves the
-  same on every host. Apple silicon runs it under emulation, which is slower but
-  expected.
+- [DF-LC-010] Build and run images for `DOCKER_PLATFORM`, which defaults to
+  `linux/amd64`. Apple silicon runs those images under emulation, which is slower
+  but expected.
 - [DF-LC-011] The build helpers call `docker`. A Podman machine works when it
   provides a `docker` command, for example through `podman-docker`. Only
   `make docker-pull-pinned-images` falls back to `podman` by itself.
