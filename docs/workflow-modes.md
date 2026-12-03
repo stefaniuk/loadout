@@ -53,7 +53,7 @@ repository, next to the skills.
   - [`loadout.ext.mk`](../scripts/loadout.ext.mk): make targets, loaded by the
     repository-template `scripts/init.mk`
 - Tests
-  - [`workflow-mode.test.sh`](../scripts/tests/workflow-mode.test.sh)
+  - [`workflow-mode.test.sh`](../scripts/hooks/tests/workflow-mode.test.sh)
 
 ## The loadout modes 🧩
 
@@ -371,12 +371,12 @@ Older loadout versions kept the mode in `.copilot/workflow-mode.json` and put a
 Run the suite:
 
 ```shell
-./scripts/tests/workflow-mode.test.sh
+./scripts/hooks/tests/workflow-mode.test.sh
 ```
 
 It runs the script in scratch repositories with two example modes, and covers
 the commands, the configuration rules, the three hook events, the skills only
 the user can start, failing open and the macOS Bash 3.2. It also checks the
 loadout modes and the hook file. `make test` runs it with the other suites, and
-`scripts/tests/apply.test.sh` covers the install, the move from the old switch
-and revert.
+`scripts/loadout/tests/apply.test.sh` covers the install, the move from the old
+switch and revert.

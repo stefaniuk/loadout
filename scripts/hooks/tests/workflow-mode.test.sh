@@ -9,7 +9,7 @@ set -euo pipefail
 # the skill 'shared'. The suite needs neither Docker nor the network.
 #
 # Usage:
-#   $ ./scripts/tests/workflow-mode.test.sh
+#   $ ./scripts/hooks/tests/workflow-mode.test.sh
 #
 # Options:
 #   VERBOSE=true  # Show all the executed commands, default is 'false'

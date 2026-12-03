@@ -77,7 +77,7 @@ important rules even when context is tight.
   ([DF-LC-001]–[DF-LC-009]).
 - [DF-QR-014] **The repository is the reference**:
   [docker.lib.sh](../../scripts/docker/docker.lib.sh),
-  [docker.mk](../../scripts/docker/docker.mk), the
+  [docker.lib.mk](../../scripts/docker/docker.lib.mk), the
   [example Dockerfile](../../scripts/docker/tests/Dockerfile) and
   [Build Docker images](../../docs/guides/template/Build_Docker_images.md)
   show these
@@ -790,10 +790,10 @@ after making **any** change to Dockerfiles, you must run the repository's
 
 ## 13. Build lifecycle integration 🔄
 
-The Docker make targets in [docker.mk](../../scripts/docker/docker.mk) define
-the image development lifecycle. Each takes the image name from `DOCKER_IMAGE`
-and the image directory from `dir`, default
-`infrastructure/images/$DOCKER_IMAGE`.
+The Docker make targets in
+[docker.lib.mk](../../scripts/docker/docker.lib.mk) define the image development
+lifecycle. Each takes the image name from `DOCKER_IMAGE` and the image directory
+from `dir`, default `infrastructure/images/$DOCKER_IMAGE`.
 
 ### 13.1 Development targets
 

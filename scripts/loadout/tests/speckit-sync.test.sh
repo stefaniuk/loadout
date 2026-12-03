@@ -6,7 +6,7 @@ set -euo pipefail
 # Test suite for the speckit-sync patching workflow.
 #
 # Usage:
-#   $ ./scripts/tests/speckit-sync.test.sh
+#   $ ./scripts/loadout/tests/speckit-sync.test.sh
 #
 # Arguments (provided as environment variables):
 #   VERBOSE=true  # Show all the executed commands, default is 'false'

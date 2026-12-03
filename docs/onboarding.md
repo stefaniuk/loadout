@@ -22,10 +22,16 @@ Three paths are supported. Pick the one that matches your goal:
 ## Prerequisites
 
 - Git
-- [mise](https://mise.jdx.dev/), which installs the tools pinned in `mise.toml`
+- [mise](https://mise.jdx.dev/), which installs the tools pinned in `mise.toml`.
+  Make targets find the pinned tools without shell activation. Activate mise in
+  your shell profile to run them directly
 - GNU Make 3.82 or newer, Bash 5.2 or newer and the GNU userland. On macOS, run
-  `make toolchain-install-gnu-macos`
-- Docker or Podman, optional, for the containerised quality checks
+  `brew install make` and put GNU Make's `libexec/gnubin` on `PATH` before
+  system paths, because the install target does not install GNU Make. Then run
+  `make toolchain-install-gnu-macos` and add the `PATH` line it prints to your
+  shell profile
+- Docker or Podman. `make toolchain-verify-gnu` needs a container runtime, and
+  the containerised quality checks use it
 - A text editor (VS Code recommended for Copilot integration)
 
 ## First setup
@@ -36,15 +42,17 @@ Clone the repository and configure the local environment:
 git clone https://github.com/stefaniuk/loadout.git
 cd loadout
 
-# Install the pinned toolchain, the Git hooks and the pinned Docker images
+# Check the GNU tools, then install the pinned toolchain and the Git hooks
 mise trust mise.toml
+make toolchain-verify-gnu
 make config
 
 # Verify quality gates work
 make lint && make validate-customisations && make test
 ```
 
-`make config` is idempotent - it can be re-run safely after pulling updates.
+`make config` pulls the pinned Docker images only when Docker or Podman is
+available. It is idempotent - it can be re-run safely after pulling updates.
 
 ## Select the active workflow
 
@@ -99,10 +107,11 @@ make test
 ```
 
 **Expected output:** Each command completes with exit code `0`. Linting covers
-file format, Markdown, links, shell scripts and workflow security. The
-customisation check covers the frontmatter and naming of instructions, prompts,
-agents and skills. Tests exercise the apply pipeline, the helper scripts and the
-repository-template quality scripts. If either command fails on a clean clone,
+file format, Markdown, links, shell scripts, pipeline contracts and security
+readiness. The customisation check covers the frontmatter and naming of
+instructions, prompts, agents and skills. Tests exercise the apply pipeline, the
+helper scripts and the repository-template quality scripts. If either command
+fails on a clean clone,
 [open an issue](https://github.com/stefaniuk/loadout/issues) with the failure
 output.
 
@@ -456,13 +465,14 @@ commands and review checklist on top.
 ```bash
 git clone https://github.com/stefaniuk/loadout.git
 cd loadout
+make toolchain-verify-gnu
 make config
 ```
 
 ### Quality commands
 
 ```bash
-make lint                     # File format, Markdown, links, shell, workflows
+make lint                     # Format, Markdown, links, shell, pipeline contracts, security readiness
 make validate-customisations  # Customisation frontmatter and naming
 make test                     # Every test suite under scripts/
 ```

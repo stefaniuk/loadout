@@ -6,7 +6,7 @@ set -euo pipefail
 # Test suite for scripts/skill-remove.sh.
 #
 # Usage:
-#   $ ./scripts/tests/skill-remove.test.sh
+#   $ ./scripts/loadout/tests/skill-remove.test.sh
 #
 # Arguments (provided as environment variables):
 #   VERBOSE=true  # Show all the executed commands, default is 'false'

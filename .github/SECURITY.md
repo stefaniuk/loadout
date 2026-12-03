@@ -46,3 +46,10 @@ Out of scope:
 
 We follow coordinated disclosure. Please give us a reasonable window to fix and
 release before publishing details.
+
+## General security enquiries
+
+For general security enquiries that do not report a specific vulnerability, use
+the same private route through the
+[Security tab](https://github.com/stefaniuk/loadout/security). Do not raise them
+in a public issue.

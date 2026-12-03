@@ -14,6 +14,8 @@ set -euo pipefail
 
 # ==============================================================================
 
+source "$(dirname "${BASH_SOURCE[0]}")/../../tests/test.lib.sh"
+
 readonly EXIT_STATUS_LABEL='exit status'
 readonly NONZERO_STATUS='^[1-9][0-9]*$'
 
@@ -21,10 +23,9 @@ readonly NONZERO_STATUS='^[1-9][0-9]*$'
 function main() {
 
   cd "$(git rev-parse --show-toplevel)"
-  source ./scripts/tests/test.lib.sh
 
   # The caller's options must not reach the code under test
-  unset -v GITHUB_BASE_REF BRANCH_NAME QUALITY_PR_BASE QUALITY_GH_TIMEOUT
+  unset -v GITHUB_BASE_REF BRANCH_NAME QUALITY_PR_BASE QUALITY_GH_TIMEOUT GITHUB_ACTIONS
 
   test-run-suite \
     test-quality-resolve-base-prefers-github-base-ref \
@@ -32,6 +33,7 @@ function main() {
     test-quality-resolve-base-fails-when-the-github-base-is-missing \
     test-quality-resolve-base-uses-branch-name-as-given \
     test-quality-resolve-base-fails-when-branch-name-is-missing \
+    test-quality-resolve-base-annotates-a-missing-branch-in-github-actions \
     test-quality-resolve-base-uses-the-open-pull-request-base \
     test-quality-resolve-base-fails-when-the-pull-request-base-is-not-fetched \
     test-quality-resolve-base-ignores-closed-and-merged-pull-requests \
@@ -50,11 +52,10 @@ function main() {
   return 0
 }
 
-# Create a repository with origin/main and origin/v2 at its first commit and
-# the feature branch one commit ahead, checked out. Print the first commit.
-function quality-test-create-repo() {
+# Seed origin/main and origin/v2 at the first commit, with feature one ahead.
+function test-suite-setup() {
 
-  local repo="$TEST_TMP/repo" base_commit
+  local repo="$SUITE_TMP/repo" base_commit
   mkdir -p "$repo"
   git -C "$repo" init -q --initial-branch=main
   git -C "$repo" config user.name fixture
@@ -69,7 +70,16 @@ function quality-test-create-repo() {
   printf 'feature\n' >> "$repo/a.txt"
   git -C "$repo" commit -q -am feature
 
-  printf '%s\n' "$base_commit"
+  QUALITY_TEST_BASE_COMMIT="$base_commit"
+
+  return 0
+}
+
+# Copy the baseline into this test's private repository. Print the first commit.
+function quality-test-create-repo() {
+
+  cp -Rp "$SUITE_TMP/repo" "$TEST_TMP/repo"
+  printf '%s\n' "$QUALITY_TEST_BASE_COMMIT"
 
   return 0
 }
@@ -197,6 +207,22 @@ function test-quality-resolve-base-fails-when-branch-name-is-missing() {
   return 0
 }
 
+function test-quality-resolve-base-annotates-a-missing-branch-in-github-actions() {
+
+  # Arrange
+  quality-test-create-repo > /dev/null
+  test-isolate-path
+  cd "$TEST_TMP/repo"
+  # Act
+  GITHUB_ACTIONS=true BRANCH_NAME=missing test-capture quality-test-resolve-base
+  # Assert
+  assert-matches "$TEST_STATUS" "$NONZERO_STATUS" "$EXIT_STATUS_LABEL"
+  assert-equal '' "$TEST_STDOUT" "no fallback base"
+  assert-equal "::error::Branch to compare with not found: missing. Set BRANCH_NAME to an existing branch or commit." "$TEST_STDERR" "annotation"
+
+  return 0
+}
+
 function test-quality-resolve-base-uses-the-open-pull-request-base() {
 
   # Arrange
@@ -250,7 +276,7 @@ function test-quality-resolve-base-ignores-closed-and-merged-pull-requests() {
   test-capture quality-test-resolve-base
   # Assert
   assert-equal "origin/main $base_commit" "$merged_output" "base with a merged pull request"
-  assert-contains "$merged_stderr" "GitHub CLI found no open pull request for this branch"
+  assert-contains "$merged_stderr" "NOTICE: GitHub CLI found no open pull request for this branch"
   assert-equal "origin/main $base_commit" "$TEST_STDOUT" "base with a closed pull request"
 
   return 0
@@ -269,7 +295,7 @@ function test-quality-resolve-base-falls-back-when-gh-prints-nothing() {
   # Assert
   assert-equal 0 "$TEST_STATUS" "$EXIT_STATUS_LABEL"
   assert-equal "origin/main $base_commit" "$TEST_STDOUT" "default base"
-  assert-contains "$TEST_STDERR" "GitHub CLI found no open pull request for this branch"
+  assert-contains "$TEST_STDERR" "NOTICE: GitHub CLI found no open pull request for this branch"
 
   return 0
 }
@@ -287,7 +313,7 @@ function test-quality-resolve-base-falls-back-when-gh-fails() {
   # Assert
   assert-equal 0 "$TEST_STATUS" "$EXIT_STATUS_LABEL"
   assert-equal "origin/main $base_commit" "$TEST_STDOUT" "default base"
-  assert-contains "$TEST_STDERR" "GitHub CLI found no open pull request for this branch"
+  assert-contains "$TEST_STDERR" "NOTICE: GitHub CLI found no open pull request for this branch"
   assert-not-contains "$TEST_STDERR" "no pull requests found"
 
   return 0
@@ -305,7 +331,7 @@ function test-quality-resolve-base-falls-back-when-gh-is-unavailable() {
   # Assert
   assert-equal 0 "$TEST_STATUS" "$EXIT_STATUS_LABEL"
   assert-equal "origin/main $base_commit" "$TEST_STDOUT" "default base"
-  assert-contains "$TEST_STDERR" "GitHub CLI is unavailable, so the default branch is used."
+  assert-contains "$TEST_STDERR" "NOTICE: GitHub CLI is unavailable, so the default branch is used."
 
   return 0
 }
@@ -327,7 +353,7 @@ function test-quality-resolve-base-stops-waiting-for-a-slow-gh() {
   assert-equal 0 "$((elapsed_us >= 5000000))" "waited less than the slow GitHub CLI call"
   assert-equal 0 "$TEST_STATUS" "$EXIT_STATUS_LABEL"
   assert-equal "origin/main $base_commit" "$TEST_STDOUT" "default base"
-  assert-contains "$TEST_STDERR" "GitHub CLI did not answer within 1s, so the default branch is used."
+  assert-contains "$TEST_STDERR" "NOTICE: GitHub CLI did not answer within 1s, so the default branch is used."
 
   return 0
 }

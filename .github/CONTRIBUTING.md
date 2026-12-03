@@ -44,6 +44,7 @@ agents, and skills.
     - [3. Commit Messages](#3-commit-messages)
     - [4. PR Description](#4-pr-description)
     - [5. Review Process](#5-review-process)
+  - [🚨 When main is broken](#-when-main-is-broken)
   - [🎨 Style Guide](#-style-guide)
     - [Markdown](#markdown)
     - [Code Examples](#code-examples)
@@ -110,6 +111,8 @@ For a deeper decision matrix (when to pick a Skill over a Prompt, etc.), see
 - Git
 - [mise](https://mise.jdx.dev/) and Make (for the pinned toolchain and the
   quality gates)
+- Docker or Podman. `make toolchain-verify-gnu` needs a container runtime, and
+  the containerised quality checks run in it
 - A text editor (VS Code recommended for Copilot integration)
 
 ### Setup
@@ -119,8 +122,10 @@ For a deeper decision matrix (when to pick a Skill over a Prompt, etc.), see
 git clone https://github.com/stefaniuk/loadout.git
 cd loadout
 
-# Install the pinned toolchain, the Git hooks and the pinned Docker images
+# Check the GNU tools, then install the pinned toolchain and the Git hooks.
+# This also pulls the pinned Docker images when Docker or Podman is available
 mise trust mise.toml
+make toolchain-verify-gnu
 make config
 
 # Verify quality gates work
@@ -529,7 +534,7 @@ semver; `allowed-tools` scoped to minimum. Full schema:
 `scripts/hooks/workflow-mode.sh`, which keeps the agent to one workflow mode.
 See [docs/workflow-modes.md](../docs/workflow-modes.md). Change the modes in
 `scripts/hooks/workflow-modes.yaml` and test them in
-`scripts/tests/workflow-mode.test.sh`.
+`scripts/hooks/tests/workflow-mode.test.sh`.
 
 The quality gate that blocks the agent from finishing comes from
 repository-template, in `.github/hooks/` and `scripts/quality/`. Change it
@@ -612,6 +617,11 @@ All contributions must pass quality gates:
 make lint && make validate-customisations && make test
 ```
 
+`make lint` checks file formats, Markdown formatting and links, shell scripts,
+pipeline contracts and security readiness. Secret scanning is a separate target,
+`make scan-secrets`. `make test` is the quick-feedback target for development.
+Keep it fast, and keep slower test tiers in separate targets.
+
 ### Content Checklist
 
 - [ ] **British English** - colour, behaviour, organisation (not color,
@@ -636,6 +646,9 @@ For instructions files:
 <a id="pull-request-process"></a>
 
 ## 🔄 Pull Request Process
+
+CI runs on pull requests, the merge queue and pushes to `main`, not on a pushed
+branch alone. Open a draft pull request to see CI results early.
 
 ### 1. Create an Issue (Optional but Recommended)
 
@@ -687,6 +700,31 @@ Include:
 2. At least one maintainer review required
 3. Address feedback promptly
 4. Squash commits before merge (if requested)
+
+---
+
+<a id="when-main-is-broken"></a>
+
+## 🚨 When main is broken
+
+The CI/CD pipeline runs every stage on each push to `main`. When that run fails,
+it posts a message to the team's Microsoft Teams alerts channel, and it posts
+again when `main` is green. Without the alerts webhook secret, it only warns in
+the run summary. Only the newest finished run reports, so a slow run of an older
+commit does not undo the news of a newer one. A run that a person cancels is not
+reported.
+
+- Stop merging to `main` until it is green again. Only the fix or the revert may
+  merge.
+- The author of the breaking change owns the fix. Anyone may help.
+- Fix forward only when the fix is quick. If `main` is still broken 10 minutes
+  after the message, revert the change and fix it on a branch.
+- Re-run a failed job only when the change clearly did not cause the failure,
+  such as a runner outage, and say so in the channel. A passing re-run posts
+  that `main` is green again.
+
+To change the time limit, update the message in
+[notify-pipeline-status.jq](../scripts/cicd/notify-pipeline-status.jq) to match.
 
 ---
 

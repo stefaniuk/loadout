@@ -17,7 +17,7 @@ consistent, and complex logic is delegated to scripts. Align all changes to:
 
 - [.github/instructions/makefile.instructions.md](../instructions/makefile.instructions.md)
 - [repository-template](https://github.com/nhs-england-tools/repository-template)
-  Make system: `scripts/init.mk` and its `*.ext.mk` extensions
+  Make system: `scripts/init.mk` and the `*.mk` modules it loads
 
 ## Steps 👣
 

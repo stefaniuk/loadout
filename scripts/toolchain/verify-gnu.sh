@@ -11,7 +11,7 @@ set -euo pipefail
 # scripts/toolchain/install-gnu-macos.sh to fix a failing check on macOS.
 # It also reports, but never installs, GNU make 3.82 or later and the CLI
 # version of a Docker or Podman container runtime on PATH, since
-# scripts/docker/docker.mk needs both prerequisites.
+# scripts/docker/docker.lib.mk needs both prerequisites.
 # It also enforces Bash 5.2 or later on PATH, since the repository's scripts
 # use associative arrays and other features the macOS-shipped Bash 3.2 lacks.
 #
@@ -34,6 +34,9 @@ MIN_BASH_VERSION="5.2"
 
 # ==============================================================================
 
+# shellcheck disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/../cicd/github-actions.lib.sh"
+
 function main() {
 
   local tool failed=0
@@ -54,6 +57,10 @@ function main() {
   if [[ ${failed} -gt 0 ]]; then
     echo
     echo "${failed} tool(s) are not resolving to their required GNU-compatible implementation or version."
+    # Locally the report above already shows the failure
+    if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+      print-diagnostic error "${failed} tool(s) are not resolving to their required GNU-compatible implementation or version."
+    fi
     if [[ "$(uname -s)" == "Darwin" ]]; then
       echo "Run: make toolchain-install-gnu-macos, then add the printed PATH line to your shell profile."
     else

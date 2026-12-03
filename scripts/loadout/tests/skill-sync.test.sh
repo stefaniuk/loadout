@@ -6,7 +6,7 @@ set -euo pipefail
 # Test suite for the external skill sync patching workflow.
 #
 # Usage:
-#   $ ./scripts/tests/skill-sync.test.sh
+#   $ ./scripts/loadout/tests/skill-sync.test.sh
 #
 # Arguments (provided as environment variables):
 #   VERBOSE=true  # Show all the executed commands, default is 'false'

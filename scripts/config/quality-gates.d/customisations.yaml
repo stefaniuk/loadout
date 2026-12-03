@@ -10,6 +10,6 @@ gates:
       - ".github/instructions/*"
       - ".github/prompts/*"
       - ".github/skills/*"
-      - "scripts/quality/schemas/*"
-      - "scripts/quality/validate-customisations.*"
+      - "scripts/customisations/schemas/*"
+      - "scripts/customisations/validate-customisations.*"
     description: Customisation artefact frontmatter and naming

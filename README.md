@@ -23,11 +23,16 @@ contributor workflow.
 ### Prerequisites
 
 - Git
-- [mise](https://mise.jdx.dev/), which installs the tools pinned in `mise.toml`
+- [mise](https://mise.jdx.dev/), which installs the tools pinned in `mise.toml`.
+  Make targets find the pinned tools without shell activation. Activate mise in
+  your shell profile to run them directly
 - GNU Make 3.82 or newer, Bash 5.2 or newer and the GNU userland. On macOS, run
-  `make toolchain-install-gnu-macos`, then check with
-  `make toolchain-verify-gnu`
-- Docker or Podman, optional, for the containerised quality checks
+  `brew install make` and put GNU Make's `libexec/gnubin` on `PATH` before
+  system paths, because the install target does not install GNU Make. Then run
+  `make toolchain-install-gnu-macos` and add the `PATH` line it prints to your
+  shell profile
+- Docker or Podman. `make toolchain-verify-gnu` needs a container runtime, and
+  the containerised quality checks use it
 - VS Code, if you want to use the shipped GitHub Copilot customisations locally
 
 ### Install
@@ -36,11 +41,12 @@ contributor workflow.
 git clone https://github.com/stefaniuk/loadout.git
 cd loadout
 mise trust mise.toml
+make toolchain-verify-gnu
 make config
 ```
 
-`make config` installs the pinned toolchain, the Git hooks and the pinned Docker
-images.
+`make config` installs the pinned toolchain and the Git hooks. It pulls the
+pinned Docker images only when Docker or Podman is available.
 
 ### First run
 
@@ -52,8 +58,8 @@ make test
 
 Expected result
 
-- `make lint` completes without file format, Markdown, link, shell, or workflow
-  security errors.
+- `make lint` completes without file format, Markdown, link, shell, pipeline
+  contract, or security readiness errors.
 - `make validate-customisations` prints `customisations: ok`.
 - `make test` completes with a zero exit code.
 
@@ -144,6 +150,13 @@ Expected result
 - Local setup completes.
 - Linting passes.
 - Tests pass.
+
+`make lint` checks tracked files. It does not run the test suites or the secret
+scan. The [pre-commit hooks](docs/guides/template/Run_Git_hooks_on_commit.md)
+also run `make test` and `make scan-secrets`. To limit the file checks to the
+changes on your branch while you develop, run `make lint check=branch`. The
+[quality-check guide](docs/guides/template/Run_and_configure_quality_checks.md)
+covers individual targets, file scopes, tool fallbacks and project checks.
 
 Further reading:
 [docs/onboarding.md#contributor-setup-and-quality-gates](docs/onboarding.md#contributor-setup-and-quality-gates)

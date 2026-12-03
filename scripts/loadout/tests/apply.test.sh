@@ -45,6 +45,7 @@ SUBSET_PROJECT_DEST=""
 MAKE_PATCH_DEST=""
 MAKE_REAPPLY_DEST=""
 MAKE_REVERT_DEST=""
+MAKE_MODULES_DEST=""
 MAKE_LEGACY_DEST=""
 MAKE_UNSUPPORTED_DEST=""
 
@@ -72,6 +73,7 @@ function main() {
     test-apply-playwright-without-lang-fails \
     test-apply-clean-removes-previous-tech-files \
     test-apply-template-destination-installs-loadout-extension \
+    test-apply-module-loader-destination-installs-loadout-extension \
     test-apply-template-destination-keeps-template-owned-files \
     test-apply-reapply-is-idempotent-on-template-destination \
     test-apply-migrates-legacy-loadout-make-integration \
@@ -137,6 +139,7 @@ function test-apply-suite-setup() {
   MAKE_PATCH_DEST="${TEMP_DIR}/_make_patch"
   MAKE_REAPPLY_DEST="${TEMP_DIR}/_make_reapply"
   MAKE_REVERT_DEST="${TEMP_DIR}/_make_revert"
+  MAKE_MODULES_DEST="${TEMP_DIR}/_make_modules"
   MAKE_LEGACY_DEST="${TEMP_DIR}/_make_legacy"
   MAKE_UNSUPPORTED_DEST="${TEMP_DIR}/_make_unsupported"
 
@@ -212,6 +215,8 @@ function test-apply-suite-setup() {
   (create-template-destination "${MAKE_REVERT_DEST}" && \
     ./scripts/apply.sh "${MAKE_REVERT_DEST}" > /dev/null 2>&1 && \
     bash ./scripts/revert.sh --dest "${MAKE_REVERT_DEST}" > /dev/null 2>&1) &
+  (create-template-destination "${MAKE_MODULES_DEST}" modules && \
+    ./scripts/apply.sh "${MAKE_MODULES_DEST}" > /dev/null 2>&1) &
   (create-template-destination "${MAKE_LEGACY_DEST}" && \
     seed-legacy-loadout-make-integration "${MAKE_LEGACY_DEST}" && \
     ./scripts/apply.sh "${MAKE_LEGACY_DEST}" > /dev/null 2>&1) &
@@ -490,6 +495,16 @@ function test-apply-template-destination-installs-loadout-extension() {
   make -C "${d}" -n workflow-status > /dev/null 2>&1 || return 1
   # The installed script reads the installed modes
   (cd "${d}" && ./scripts/hooks/workflow-mode.sh status) | grep -qxF "Workflow mode: superpowers (default)" || return 1
+  return 0
+}
+
+function test-apply-module-loader-destination-installs-loadout-extension() {
+
+  local d="${MAKE_MODULES_DEST}"
+  grep -qxF "# loadout-managed: scripts/loadout.ext.mk" "${d}/scripts/loadout.ext.mk" || return 1
+  # The template's module loader loads the extension, so neither file changes
+  git -C "${d}" diff --quiet -- Makefile scripts/init.mk || return 1
+  make -C "${d}" -n workflow-status > /dev/null 2>&1 || return 1
   return 0
 }
 
@@ -894,9 +909,14 @@ function list-pr-templates() {
 }
 
 # Create a git repository shaped like a repository-template destination.
+# Arguments (provided as function parameters):
+#   $1=[destination directory path]
+#   $2=[scripts/init.mk loader: 'ext-mk' for the '*.ext.mk' include of older
+#       templates, 'modules' for the '*.mk' module loader], default is 'ext-mk'
 function create-template-destination() {
 
   local dest="$1"
+  local loader="${2:-ext-mk}"
 
   mkdir -p "${dest}/scripts" "${dest}/.github" "${dest}/docs/adr"
 
@@ -911,7 +931,13 @@ function create-template-destination() {
     printf '%s\n' 'help: # Print help @Others'
     printf '\t%s\n' "printf 'shared help\\n'"
     printf '\n'
-    printf '%s\n' "include \$(sort \$(shell find scripts \\( -type f -o -type l \\) -name '*.ext.mk'))"
+    if [[ "${loader}" == "modules" ]]; then
+      printf '%s\n' "INIT_MK_DIR := \$(patsubst %/,%,\$(dir \$(lastword \$(MAKEFILE_LIST))))"
+      printf '%s\n' "include-once = \$(if \$(filter \$1,\$(INCLUDED_ONCE)),,\$(eval INCLUDED_ONCE += \$1)\$(eval include \$(INIT_MK_DIR)/\$1))"
+      printf '%s\n' "\$(foreach module,\$(patsubst \$(INIT_MK_DIR)/%,%,\$(sort \$(shell find \"\$(INIT_MK_DIR)\" \\( -type f -o -type l \\) -name '*.mk' ! -name '*.lib.mk' ! -path \"\$(INIT_MK_DIR)/init.mk\"))),\$(call include-once,\$(module)))"
+    else
+      printf '%s\n' "include \$(sort \$(shell find scripts \\( -type f -o -type l \\) -name '*.ext.mk'))"
+    fi
   } > "${dest}/scripts/init.mk"
 
   printf '%s\n' '.version' '*.code-workspace' > "${dest}/.gitignore"

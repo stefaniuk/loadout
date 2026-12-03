@@ -16,6 +16,8 @@ set -euo pipefail
 
 # ==============================================================================
 
+source "$(dirname "${BASH_SOURCE[0]}")/../../tests/test.lib.sh"
+
 readonly PODMAN_VERSION_OUTPUT='podman version 5.2.0'
 readonly EXIT_STATUS_LABEL='exit status'
 readonly SINGLE_TOOL_RESOLUTION_SUMMARY='1 tool(s) are not resolving'
@@ -23,7 +25,6 @@ readonly SINGLE_TOOL_RESOLUTION_SUMMARY='1 tool(s) are not resolving'
 function main() {
 
   cd "$(git rev-parse --show-toplevel)"
-  source ./scripts/tests/test.lib.sh
 
   test-run-suite \
     test-version-ge-examples \
@@ -33,6 +34,7 @@ function main() {
     test-verify-gnu-rejects-date-without-gnu-style-behaviour \
     test-verify-gnu-rejects-bsd-grep-that-claims-gnu-compatibility \
     test-verify-gnu-reports-missing-tool \
+    test-verify-gnu-annotates-the-summary-in-github-actions \
     test-verify-gnu-rejects-old-or-non-gnu-make \
     test-verify-gnu-rejects-old-or-non-gnu-bash \
     test-verify-gnu-reports-missing-bash \
@@ -47,8 +49,8 @@ function main() {
   return 0
 }
 
-# Create the one executable every fake tool links to, and run it once so macOS
-# assesses it here rather than in each test.
+# Create and warm the shared fake executables so macOS assesses them here
+# rather than in each test.
 function test-suite-setup() {
 
   FAKE_TOOL="$SUITE_TMP/fake-tool"
@@ -77,6 +79,30 @@ EOF
   chmod +x "$FAKE_TOOL"
   printf '0\n' > "$SUITE_TMP/.fake-tool.fake"
   "$FAKE_TOOL"
+
+  FAKE_DATE="$SUITE_TMP/fake-date"
+  cat > "$FAKE_DATE" << 'EOF'
+#!/bin/sh
+{
+  IFS= read -r version
+  IFS= read -r timestamp
+  IFS= read -r epoch
+} < "${0%/*}/.${0##*/}.data"
+case "$*" in
+  "--date=2026-09-27T07:08:09+0000 -u +%Y%m%d%H%M%S")
+    printf '%s\n' "$timestamp"
+    ;;
+  "--date=1970-01-01T00:00:01+0000 -u +%s")
+    printf '%s\n' "$epoch"
+    ;;
+  *)
+    printf '%s\n' "$version"
+    ;;
+esac
+EOF
+  chmod +x "$FAKE_DATE"
+  printf '%s\n' 'date (GNU coreutils) 9.5' '20260927070809' '1' > "$SUITE_TMP/.fake-date.data"
+  "$FAKE_DATE" --version > /dev/null
 
   return 0
 }
@@ -148,7 +174,7 @@ function test-version-ge-properties() {
       00) eq=$((eq + 1)) ;;
       01) gt=$((gt + 1)) ;;
       10) lt=$((lt + 1)) ;;
-      *) echo "Unexpected comparison statuses: $ab $ba ($where)" >&2; return 1 ;;
+      *) print-diagnostic error "Unexpected comparison statuses: $ab $ba ($where)"; return 1 ;;
     esac
   done
   # A generator that rarely yields one of the outcomes would leave that case
@@ -245,6 +271,23 @@ function test-verify-gnu-reports-missing-tool() {
   assert-equal 1 "$TEST_STATUS" "$EXIT_STATUS_LABEL"
   assert-contains "$TEST_STDOUT" "MISSING  sed: not found on PATH"
   assert-contains "$TEST_STDOUT" "$SINGLE_TOOL_RESOLUTION_SUMMARY"
+  assert-equal "" "$TEST_STDERR" "no annotation outside GitHub Actions"
+
+  return 0
+}
+
+function test-verify-gnu-annotates-the-summary-in-github-actions() {
+
+  # Arrange
+  create-minbin
+  create-gnu-fakes sed
+  # Act
+  run-verify-gnu GITHUB_ACTIONS=true
+  # Assert
+  assert-equal 1 "$TEST_STATUS" "$EXIT_STATUS_LABEL"
+  assert-contains "$TEST_STDOUT" "$SINGLE_TOOL_RESOLUTION_SUMMARY"
+  assert-equal "::error::1 tool(s) are not resolving to their required GNU-compatible implementation or version." \
+    "$TEST_STDERR" "annotation"
 
   return 0
 }
@@ -496,24 +539,8 @@ function create-fake-date() {
 
   local dir="$TEST_TMP/fakes"
   [[ -d "$dir" ]] || mkdir "$dir"
-  cat > "$dir/date" << EOF
-#!/bin/sh
-case "\$*" in
-  "--version")
-    printf '%s\n' '$1'
-    ;;
-  "--date=2026-09-27T07:08:09+0000 -u +%Y%m%d%H%M%S")
-    printf '%s\n' '20260927070809'
-    ;;
-  "--date=1970-01-01T00:00:01+0000 -u +%s")
-    printf '%s\n' '1'
-    ;;
-  *)
-    printf '%s\n' '$1'
-    ;;
-esac
-EOF
-  chmod +x "$dir/date"
+  printf '%s\n' "$1" '20260927070809' '1' > "$dir/.date.data"
+  ln -sf "$FAKE_DATE" "$dir/date"
 
   return 0
 }
@@ -546,37 +573,40 @@ function create-gnu-fakes() {
   return 0
 }
 
-# Create "$TEST_TMP/minbin" with links to the real head and uname, the only real
-# tools the script under test gets unconditionally. The verifier is launched
-# with a captured real Bash, while fake bash remains on PATH for its checks.
+# Create "$TEST_TMP/minbin" with links to the real dirname, head and uname, the
+# only real tools the script under test gets unconditionally. The verifier is
+# launched with a captured real Bash, while fake bash remains on PATH for its
+# checks.
 function create-minbin() {
 
   mkdir "$TEST_TMP/minbin"
-  ln -s "$(type -P head)" "$(type -P uname)" "$TEST_TMP/minbin/"
+  ln -s "$(type -P dirname)" "$(type -P head)" "$(type -P uname)" "$TEST_TMP/minbin/"
 
   return 0
 }
 
 # Run the script under test with only the fakes and the minimal real tools on
 # PATH and nothing else from the caller's environment.
+# Arguments:
+#   $@=[optional environment assignments]
 function run-verify-gnu() {
 
   local real_bash
   real_bash="$(type -P bash)"
-  test-capture env -i PATH="$TEST_TMP/fakes:$TEST_TMP/minbin" "$real_bash" \
+  test-capture env -i PATH="$TEST_TMP/fakes:$TEST_TMP/minbin" "$@" "$real_bash" \
     "$TEST_REPO_ROOT/scripts/toolchain/verify-gnu.sh"
 
   return 0
 }
 
-# Source the script under test to reach its functions, with only rm on PATH, for
-# the harness clean-up, so that main fails the test if the source guard ever
-# stops working.
+# Source the script under test to reach its functions, with only dirname and rm
+# on PATH, for loading the diagnostic helper and the harness clean-up, so that
+# main fails the test if the source guard ever stops working.
 function source-verify-gnu() {
 
   local saved_path="$PATH" bin="$TEST_TMP/rm-only"
   mkdir "$bin"
-  ln -s "$(type -P rm)" "$bin/rm"
+  ln -s "$(type -P dirname)" "$(type -P rm)" "$bin/"
   PATH="$bin"
   source "$TEST_REPO_ROOT/scripts/toolchain/verify-gnu.sh"
   PATH="$saved_path"
@@ -671,7 +701,7 @@ function random-version-pair() {
       PAIR_RIGHT="$prefix$REPLY"
       ;;
     *)
-      echo "Unexpected random version-pair selection" >&2
+      print-diagnostic error "Unexpected random version-pair selection"
       return 1
       ;;
   esac

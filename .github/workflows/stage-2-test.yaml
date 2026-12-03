@@ -55,7 +55,7 @@ jobs:
         with:
           persist-credentials: false
       - name: "🧰 Set up mise"
-        uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+        uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
         with:
           version: ${{ inputs.mise_version }}
           install: true
@@ -78,7 +78,8 @@ jobs:
       contents: read
     timeout-minutes: 5
     env:
-      HAS_SONAR_CONFIGURATION: ${{ secrets.SONAR_TOKEN != '' && vars.SONAR_ORGANISATION_KEY != '' && vars.SONAR_PROJECT_KEY != '' }}
+      IS_SONAR_DISABLED: ${{ vars.SONAR_DISABLED == 'true' }}
+      HAS_SONAR_CONFIGURATION: ${{ github.event_name != 'merge_group' && vars.SONAR_DISABLED != 'true' && secrets.SONAR_TOKEN != '' && vars.SONAR_ORGANISATION_KEY != '' && vars.SONAR_PROJECT_KEY != '' }}
     steps:
       - name: "📥 Checkout code"
         if: env.HAS_SONAR_CONFIGURATION == 'true'
@@ -86,9 +87,21 @@ jobs:
         with:
           fetch-depth: 0 # Full history is needed to improve the relevancy of reporting
           persist-credentials: false
+      - name: "🔎 Validate Sonar project key"
+        if: env.HAS_SONAR_CONFIGURATION == 'true' && vars.SONAR_PROJECT_KEY != ''
+        env:
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+        run: |
+          github_owner="${GITHUB_REPOSITORY%%/*}"
+          repository_name="${GITHUB_REPOSITORY##*/}"
+          expected_project_key="${github_owner}_${repository_name}"
+          if [[ "$SONAR_PROJECT_KEY" != "$expected_project_key" ]]; then
+            echo "::error::SONAR_PROJECT_KEY must match the GitHub organisation and repository name. Expected: ${expected_project_key}."
+            exit 1
+          fi
       - name: "🔬 Perform static analysis"
         if: env.HAS_SONAR_CONFIGURATION == 'true'
-        uses: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8.4.1
+        uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8.5.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
@@ -103,5 +116,13 @@ jobs:
             -Dsonar.qualitygate.wait=true
       - name: "🚫 Skip static analysis"
         if: env.HAS_SONAR_CONFIGURATION != 'true'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          echo "Sonar is not configured (missing token or org/project variables), skipping static analysis..."
+          if [[ "$EVENT_NAME" == merge_group ]]; then
+            echo "Static analysis runs on the pull request and on main, not in the merge queue"
+          elif [[ "$IS_SONAR_DISABLED" == true ]]; then
+            echo "::warning::Sonar is disabled by the SONAR_DISABLED variable, skipping static analysis..."
+          else
+            echo "::warning::Sonar is not configured (missing token or org/project variables), skipping static analysis..."
+          fi

@@ -482,7 +482,7 @@ function main() {
 - [SH-EXEC-010] Forward only the environment variables the tool needs, by name,
   for example `--env GITHUB_ACTIONS --env NO_COLOR`. Never forward secrets into
   a tool container.
-- [SH-EXEC-011] Use `DOCKER_PLATFORM` from `scripts/docker/docker.mk` for
+- [SH-EXEC-011] Use `DOCKER_PLATFORM` from `scripts/docker/docker.lib.mk` for
   consistent platform selection. Its default is `linux/amd64`; Apple silicon
   runs these images under emulation, which is slower but expected.
 
@@ -589,7 +589,7 @@ function main() {
   `>&2`. Keep stdout for results that a caller may capture.
 - [SH-ERR-007] Start an error message with `ERROR:` and a warning with
   `WARNING:`, then say what failed and what to do next, for example
-  `ERROR: yq is required to validate workflow security, run 'make config'`.
+  `ERROR: yq is required to check security readiness, run 'make config'`.
 - [SH-ERR-008] Reject an unrecognised option value with a non-zero status and a
   stderr message that names the value, for example
   `Unrecognised check mode: bogus`.

@@ -17,7 +17,8 @@ LOADOUT_MAKEFILE_MODULE_PATH="scripts/loadout.ext.mk"
 LOADOUT_MAKEFILE_FILE_MARKER="# loadout-managed: scripts/loadout.ext.mk"
 
 # Makefile integration that older loadout versions installed, before
-# repository-template's scripts/init.mk loaded every 'scripts/**/*.ext.mk' file.
+# repository-template's scripts/init.mk loaded Make files under scripts/ itself,
+# first every '*.ext.mk' file and now every '*.mk' module.
 LEGACY_LOADOUT_MAKEFILE_MODULE_PATH="scripts/loadout.mk"
 LEGACY_LOADOUT_MAKEFILE_FILE_MARKER="# loadout-managed: scripts/loadout.mk"
 LEGACY_LOADOUT_MAKEFILE_BEGIN_MARKER="# >>> loadout managed makefile include - DO NOT EDIT BELOW THIS LINE >>>"

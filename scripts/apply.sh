@@ -57,8 +57,9 @@ set -euo pipefail
 #     destination tracks them or git cannot tell, and moving a workflow mode
 #     chosen with an older loadout to where the script reads it
 #   - scripts/loadout.ext.mk for downstream repos whose repository-template
-#     scripts/init.mk loads '*.ext.mk' files, replacing the scripts/loadout.mk
-#     and Makefile include block that older loadout versions installed
+#     scripts/init.mk loads '*.ext.mk' files or every '*.mk' module, replacing
+#     the scripts/loadout.mk and Makefile include block that older loadout
+#     versions installed
 #   - PULL_REQUEST_TEMPLATE.md (if no pull request template is present in any
 #     letter case)
 #   - constitution.md
@@ -522,9 +523,9 @@ function copilot-clean-directories() {
   return 0
 }
 
-# Copy scripts/loadout.ext.mk to a destination whose scripts/init.mk loads
-# '*.ext.mk' files, as repository-template does, after removing the Makefile
-# integration that older loadout versions installed.
+# Copy scripts/loadout.ext.mk to a destination whose repository-template
+# scripts/init.mk loads it, after removing the Makefile integration that older
+# loadout versions installed.
 # Arguments (provided as function parameters):
 #   $1=[destination directory path]
 function copy-loadout-make-integration() {
@@ -534,7 +535,7 @@ function copy-loadout-make-integration() {
   local dest_loadout_module="${dest}/${LOADOUT_MAKEFILE_MODULE_PATH}"
 
   if ! destination-loads-make-extensions "${dest}"; then
-    print-info "Skipping ${LOADOUT_MAKEFILE_MODULE_PATH} (destination does not have repository-template Makefile + scripts/init.mk that loads '*.ext.mk' files)"
+    print-info "Skipping ${LOADOUT_MAKEFILE_MODULE_PATH} (destination does not have repository-template Makefile + scripts/init.mk that loads '*.ext.mk' files or '*.mk' modules)"
     return 0
   fi
 
@@ -556,7 +557,9 @@ function copy-loadout-make-integration() {
 }
 
 # Check whether a destination has the repository-template root Makefile and a
-# scripts/init.mk that loads every '*.ext.mk' file under scripts/.
+# scripts/init.mk that loads scripts/loadout.ext.mk. Older templates include
+# every '*.ext.mk' file under scripts/. Newer ones load every '*.mk' module
+# there except '*.lib.mk' libraries.
 # Arguments (provided as function parameters):
 #   $1=[destination directory path]
 function destination-loads-make-extensions() {
@@ -573,7 +576,8 @@ function destination-loads-make-extensions() {
     return 1
   fi
 
-  if ! grep -Eq "^[[:space:]]*-?include[[:space:]].*\*\.ext\.mk" "${dest_init_mk}"; then
+  if ! grep -Eq "^[[:space:]]*-?include[[:space:]].*\*\.ext\.mk" "${dest_init_mk}" && \
+    ! grep -Eq "^[[:space:]]*[$][(]foreach[[:space:]]+module,.*-name[[:space:]]+'\*\.mk'.*include-once" "${dest_init_mk}"; then
     return 1
   fi
 
@@ -1055,7 +1059,7 @@ Always copied (default/glue layer):
       loadout versions installed unless the destination tracks them or git
       cannot tell
     scripts/loadout.ext.mk for downstream repos whose repository-template
-      scripts/init.mk loads '*.ext.mk' files
+      scripts/init.mk loads '*.ext.mk' files or every '*.mk' module
     Default skills: enforcement-audit, architecture-docs, code-review, spec-consolidation, system-documentation
     Spec-kit agents, prompts, templates and constitution
     Shell, Docker, Makefile instructions and prompts

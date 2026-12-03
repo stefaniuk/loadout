@@ -3,15 +3,15 @@
 
 Discovers instruction packs, prompts, agents, and skills under the standard
 parent directories and validates each artefact's YAML frontmatter against
-``scripts/quality/schemas/customisation-frontmatter.schema.json``. Also enforces
-kebab-case naming rules and ``applyTo`` glob compilability via
+``scripts/customisations/schemas/customisation-frontmatter.schema.json``. Also
+enforces kebab-case naming rules and ``applyTo`` glob compilability via
 ``wcmatch.glob.translate``.
 
 Exit code is 0 when zero errors are detected, otherwise 1. Each error is
 emitted as ``<path>: <message>``. Run via the shell wrapper or directly with::
 
     uv run --with jsonschema --with pyyaml --with wcmatch \
-        python scripts/quality/validate-customisations.py
+        python scripts/customisations/validate-customisations.py
 """
 
 from __future__ import annotations
@@ -26,7 +26,9 @@ from jsonschema import Draft202012Validator
 from wcmatch import glob as wcglob
 
 ROOT = Path(__file__).resolve().parents[2]
-SCHEMA_PATH = ROOT / "scripts/quality/schemas/customisation-frontmatter.schema.json"
+SCHEMA_PATH = (
+    ROOT / "scripts/customisations/schemas/customisation-frontmatter.schema.json"
+)
 
 STANDARD_PARENTS = {
     "instruction": ROOT / ".github/instructions",
