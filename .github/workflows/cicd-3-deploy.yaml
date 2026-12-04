@@ -16,11 +16,13 @@ concurrency:
 permissions: {}
 
 jobs:
+  # Disabled until this repository uses the deploy workflow.
   metadata:
     name: "🏷️ Set CI/CD metadata"
     runs-on: ubuntu-26.04
     permissions:
       contents: read
+    if: ${{ false }}
     timeout-minutes: 1
     outputs:
       build_datetime_london: ${{ steps.variables.outputs.build_datetime_london }}
@@ -79,6 +81,7 @@ jobs:
     permissions:
       contents: read
     needs: [metadata]
+    if: ${{ false }}
     timeout-minutes: 10
     env:
       BUILD_DATETIME_LONDON: ${{ needs.metadata.outputs.build_datetime_london }}
@@ -115,7 +118,7 @@ jobs:
       actions: read
       contents: read
     needs: [metadata, deploy]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && false }}
     uses: ./.github/workflows/notify-pipeline-status.yaml
     with:
       needs: ${{ toJSON(needs) }}

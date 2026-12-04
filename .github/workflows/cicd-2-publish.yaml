@@ -9,12 +9,13 @@ on:
 permissions: {}
 
 jobs:
+  # Disabled until this repository uses the publish workflow.
   metadata:
     name: "🏷️ Set CI/CD metadata"
     runs-on: ubuntu-26.04
     permissions:
       contents: read
-    if: github.event.pull_request.merged == true
+    if: ${{ false && github.event.pull_request.merged == true }}
     timeout-minutes: 1
     outputs:
       build_datetime_london: ${{ steps.variables.outputs.build_datetime_london }}
@@ -64,7 +65,7 @@ jobs:
     permissions:
       contents: write
     needs: [metadata]
-    if: github.event.pull_request.merged == true
+    if: ${{ false && github.event.pull_request.merged == true }}
     timeout-minutes: 3
     env:
       BUILD_DATETIME_LONDON: ${{ needs.metadata.outputs.build_datetime_london }}
@@ -119,7 +120,7 @@ jobs:
       actions: read
       contents: read
     needs: [metadata, publish]
-    if: ${{ !cancelled() && github.event.pull_request.merged == true }}
+    if: ${{ !cancelled() && false && github.event.pull_request.merged == true }}
     uses: ./.github/workflows/notify-pipeline-status.yaml
     with:
       needs: ${{ toJSON(needs) }}

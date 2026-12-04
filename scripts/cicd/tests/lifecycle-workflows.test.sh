@@ -22,6 +22,7 @@ function main() {
   cd "$(git rev-parse --show-toplevel)"
 
   test-run-suite \
+    test-publish-and-deploy-jobs-are-disabled \
     test-build-workflow-runs-project-build \
     test-publish-workflow-runs-project-publish \
     test-deploy-workflow-runs-project-deploy \
@@ -33,6 +34,23 @@ function main() {
 }
 
 # ==============================================================================
+
+function test-publish-and-deploy-jobs-are-disabled() {
+
+  local workflow jobs job condition
+  test-isolate-path yq
+  for workflow in cicd-2-publish.yaml cicd-3-deploy.yaml; do
+    jobs="$(yq -r '.jobs | to_entries | .[] | [.key, (.value.if // "")] | @tsv' \
+      "$TEST_REPO_ROOT/.github/workflows/$workflow")"
+    assert-matches "$jobs" '.' "$workflow contains jobs"
+    while IFS=$'\t' read -r job condition; do
+      assert-matches "${condition:-}" '^\$\{\{ (!cancelled\(\) && )?false( && [^|]+)? \}\}$' \
+        "$workflow job $job is disabled"
+    done <<< "$jobs"
+  done
+
+  return 0
+}
 
 function test-build-workflow-runs-project-build() {
 

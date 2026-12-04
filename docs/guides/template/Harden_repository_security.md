@@ -61,6 +61,13 @@ check out the repository, so no repository code runs with that token.
 
 ### Publish and deploy
 
+The publish and deploy workflows are disabled because this repository does not
+use them. Every job has a false condition, including notifications. GitHub may
+still show triggered workflow runs as skipped. Before enabling either workflow,
+review its steps and security controls, remove the false condition from each of
+its jobs and update the
+[lifecycle workflow test](../../../scripts/cicd/tests/lifecycle-workflows.test.sh).
+
 [cicd-2-publish.yaml](../../../.github/workflows/cicd-2-publish.yaml) runs
 `gh release create` with `--repo "$GITHUB_REPOSITORY"`, so the publish job needs
 no checkout. [cicd-3-deploy.yaml](../../../.github/workflows/cicd-3-deploy.yaml)
