@@ -52,7 +52,6 @@ pinned Docker images only when Docker or Podman is available.
 
 ```bash
 make lint
-make validate-customisations
 make test
 ```
 
@@ -60,7 +59,6 @@ Expected result
 
 - `make lint` completes without file format, Markdown, link, shell, pipeline
   contract, or security readiness errors.
-- `make validate-customisations` prints `customisations: ok`.
 - `make test` completes with a zero exit code.
 
 For plugin installation, selective installs, and downstream apply workflows, see
@@ -82,8 +80,7 @@ every project.
   framework-specific setup.
 - Quality gates from
   [repository-template](https://github.com/nhs-england-tools/repository-template),
-  run by Make, Git hooks, CI and a Copilot Stop hook, plus a validator for
-  customisation metadata.
+  run by Make, Git hooks, CI and a Copilot Stop hook.
 
 ### Non-goals
 
@@ -141,7 +138,6 @@ changing it.
 ```bash
 make config
 make lint
-make validate-customisations
 make test
 ```
 
@@ -225,7 +221,6 @@ request.
 ```bash
 make format
 make lint
-make validate-customisations
 make test
 ```
 

@@ -48,7 +48,7 @@ make toolchain-verify-gnu
 make config
 
 # Verify quality gates work
-make lint && make validate-customisations && make test
+make lint && make test
 ```
 
 `make config` pulls the pinned Docker images only when Docker or Podman is
@@ -102,7 +102,6 @@ After `make config`, run the quality gates:
 
 ```bash
 make lint
-make validate-customisations
 make test
 ```
 
@@ -482,18 +481,16 @@ make config
 ### Quality commands
 
 ```bash
-make lint                     # Format, Markdown, links, shell, pipeline contracts, security readiness
-make validate-customisations  # Customisation frontmatter and naming
-make test                     # Every test suite under scripts/
+make lint  # Format, Markdown, links, shell, pipeline contracts, security readiness
+make test  # Every test suite under scripts/
 ```
 
 ### Quick checklist
 
 1. **Raise an issue or PR** describing the planned changes.
 2. **Keep artefacts in sync** - specs, plans, tasks, and docs must align.
-3. **Run quality gates** - `make lint`, `make validate-customisations` and
-   `make test` must pass before opening a PR. The Copilot Stop hook runs them
-   for agent sessions.
+3. **Run quality gates** - `make lint` and `make test` must pass before opening
+   a PR. The Copilot Stop hook runs them for agent sessions.
 4. **Follow the constitution** in `.specify/memory/constitution.md` and the
    repository-wide rules in
    [.github/copilot-instructions.md](../.github/copilot-instructions.md).

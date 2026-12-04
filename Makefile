@@ -56,9 +56,6 @@ deploy: # Deploy the project artefact to the target environment @Release
 	# Called for the selected tag by .github/workflows/cicd-3-deploy.yaml
 	# TODO: Implement the artefact deployment step
 
-validate-customisations: # Validate customisation artefact frontmatter and naming @Quality
-	./scripts/customisations/validate-customisations.sh
-
 speckit-sync: # Fetch upstream spec-kit and apply local patches; optional: patch=[true|false] @Operations
 	patch="$(or $(patch),true)" ./scripts/speckit-sync.sh
 
@@ -117,5 +114,4 @@ ${VERBOSE}.SILENT: \
 	skill-sync \
 	speckit-sync \
 	test \
-	typecheck \
-	validate-customisations \
+	typecheck

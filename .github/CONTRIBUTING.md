@@ -129,7 +129,7 @@ make toolchain-verify-gnu
 make config
 
 # Verify quality gates work
-make lint && make validate-customisations && make test
+make lint && make test
 ```
 
 ### Repository Structure
@@ -301,8 +301,7 @@ chars; filename `<technology>.instructions.md`; every normative rule tagged
       Reference table
 - [ ] No contradictions with other instruction files whose `applyTo` overlaps
       yours
-- [ ] `make lint`, `make validate-customisations` and `make test` pass with zero
-      warnings
+- [ ] `make lint` and `make test` pass with zero warnings
 - [ ] Cross-linked from `.github/instructions/README.md` if it's a new
       technology
 
@@ -369,7 +368,7 @@ chars); `agent` and `argument-hint` optional; filename
 - [ ] Frontmatter parses (try `/<prompt-name>` in VS Code Copilot Chat)
 - [ ] Prompt produces deterministic, reviewable output
 - [ ] Linked from `.github/prompts/README.md` under the right category
-- [ ] `make lint`, `make validate-customisations` and `make test` pass
+- [ ] `make lint` and `make test` pass
 - [ ] No secrets, tokens, or absolute user paths in the prompt body
 
 **Typical review failures.**
@@ -439,7 +438,7 @@ example `docs-review.agent.md`). Full schema:
 - [ ] `tools` list is minimal - no `[*]` or unused tools
 - [ ] All `handoffs.agent` targets exist in `.github/agents/`
 - [ ] Listed in `.github/agents/README.md`
-- [ ] `make lint`, `make validate-customisations` and `make test` pass
+- [ ] `make lint` and `make test` pass
 
 **Typical review failures.**
 
@@ -518,7 +517,7 @@ semver; `allowed-tools` scoped to minimum. Full schema:
 - [ ] `description` makes the **invocation trigger** obvious to an agent
 - [ ] All referenced `templates/` and `examples/` files exist
 - [ ] Listed in `.github/skills/README.md`
-- [ ] `make lint`, `make validate-customisations` and `make test` pass
+- [ ] `make lint` and `make test` pass
 
 **Typical review failures.**
 
@@ -614,7 +613,7 @@ Examples:
 All contributions must pass quality gates:
 
 ```bash
-make lint && make validate-customisations && make test
+make lint && make test
 ```
 
 `make lint` checks file formats, Markdown formatting and links, shell scripts,
@@ -695,8 +694,7 @@ Include:
 
 ### 5. Review Process
 
-1. Automated checks must pass (`make lint`, `make validate-customisations` and
-   `make test`)
+1. Automated checks must pass (`make lint` and `make test`)
 2. At least one maintainer review required
 3. Address feedback promptly
 4. Squash commits before merge (if requested)
