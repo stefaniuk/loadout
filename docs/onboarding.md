@@ -249,11 +249,27 @@ For full argument details see `scripts/apply.sh --help` and the `apply` target
 in the [Makefile](../Makefile).
 
 Apply stores managed ignore rules in the target repository's Git metadata at
-the path reported by `git rev-parse --git-path info/exclude`. It does not add
-new rules to the working-tree `.gitignore`. A destination must be a Git
-worktree root to receive repository-local rules. Reapply migrates the old
-managed `.gitignore` block, and revert removes managed blocks from both places.
-Rules in the target's `.gitignore` take precedence and can re-include a path.
+the path reported by `git rev-parse --git-path info/exclude`, usually
+`.git/info/exclude`. Git uses these rules like `.gitignore` rules, so matching
+untracked files stay on disk but do not appear in normal `git status` output
+or get added by `git add .`. The rules are local Git metadata, not committed
+or shared with other clones. Linked worktrees can share the same exclude file.
+
+Ignore rules do not affect files already tracked by Git. Their changes remain
+visible and can be committed. A user can also force-add an ignored file with
+`git add -f`. Rules in the target's `.gitignore` take precedence and can
+re-include a path. To see which rule ignores a file, run this in the target
+repository:
+
+```bash
+git check-ignore -v .github/instructions/shell.instructions.md
+```
+
+Apply does not add new rules to the working-tree `.gitignore`. A destination
+must be a Git worktree root to receive repository-local rules. When using
+`subset`, include `project` to update the rules. Reapply replaces the managed
+exclude block, preserving other rules, and migrates the old managed `.gitignore`
+block. Revert removes managed blocks from both places.
 
 ## Revert
 

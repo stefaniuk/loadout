@@ -173,6 +173,8 @@ make apply dest=/absolute/path/to/target
 Expected result
 
 - The target repository receives the standard toolkit files.
+- Git ignores matching untracked files using local exclude rules, not the
+  target's committed `.gitignore`. Already tracked files remain tracked.
 
 Further reading:
 [docs/onboarding.md#apply-workflow-to-downstream-repos](docs/onboarding.md#apply-workflow-to-downstream-repos)
