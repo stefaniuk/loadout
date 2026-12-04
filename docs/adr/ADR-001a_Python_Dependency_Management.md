@@ -152,7 +152,7 @@ modern Python packaging. It supports lock files and keeps the toolchain lean.
 
 ## Notes 🔗
 
-- Tech Radar: `./Tech_Radar.md`
+- [Technology Recommendations](./Technology_Recommendations.md)
 - Python downloads: <https://www.python.org/downloads/>
 
 ## Actions ✅

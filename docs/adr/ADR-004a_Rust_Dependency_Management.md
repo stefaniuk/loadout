@@ -144,7 +144,7 @@ providing the most predictable and lowest-friction workflow.
 
 ## Notes 🔗
 
-- Tech Radar: `./Tech_Radar.md`
+- [Technology Recommendations](./Technology_Recommendations.md)
 - Rust downloads: <https://www.rust-lang.org/tools/install>l>
 
 ## Actions ✅

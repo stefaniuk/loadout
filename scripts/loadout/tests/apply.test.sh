@@ -38,15 +38,12 @@ SUBSET_AGENTS_DEST=""
 SUBSET_PROMPTS_AGENTS_DEST=""
 SUBSET_INSTR_PY_DEST=""
 SUBSET_SPECKIT_DEST=""
-SUBSET_DOCS_DEST=""
 SUBSET_PROJECT_DEST=""
 
 # Makefile-integration shared dests
 MAKE_PATCH_DEST=""
 MAKE_REAPPLY_DEST=""
 MAKE_REVERT_DEST=""
-MAKE_MODULES_DEST=""
-MAKE_LEGACY_DEST=""
 MAKE_UNSUPPORTED_DEST=""
 
 function main() {
@@ -72,12 +69,12 @@ function main() {
     test-apply-playwright-python-copies-both-instructions \
     test-apply-playwright-without-lang-fails \
     test-apply-clean-removes-previous-tech-files \
-    test-apply-template-destination-installs-loadout-extension \
-    test-apply-module-loader-destination-installs-loadout-extension \
+    test-apply-template-destination-installs-loadout-module \
     test-apply-template-destination-keeps-template-owned-files \
     test-apply-reapply-is-idempotent-on-template-destination \
-    test-apply-migrates-legacy-loadout-make-integration \
-    test-apply-skips-loadout-extension-without-ext-mk-support \
+    test-apply-skips-loadout-module-without-module-support \
+    test-apply-keeps-unmanaged-module \
+    test-apply-and-revert-keep-manually-included-module \
     test-revert-removes-all-managed-artefacts \
     test-revert-restores-template-destination-to-clean-state \
     test-apply-skips-existing-singletons \
@@ -95,7 +92,9 @@ function main() {
     test-apply-subset-instructions-only-with-python-tech \
     test-apply-subset-invalid-value-fails-with-helpful-message \
     test-apply-subset-speckit-only-narrows-prompts \
-    test-apply-subset-docs-only \
+    test-apply-rejects-removed-docs-subset \
+    test-apply-and-revert-preserve-untracked-template-docs \
+    test-apply-and-revert-preserve-destination-tech-radar \
     test-apply-subset-project-only \
   )
   local status=0
@@ -134,13 +133,10 @@ function test-apply-suite-setup() {
   SUBSET_PROMPTS_AGENTS_DEST="${TEMP_DIR}/_subset_prompts_agents"
   SUBSET_INSTR_PY_DEST="${TEMP_DIR}/_subset_instr_py"
   SUBSET_SPECKIT_DEST="${TEMP_DIR}/_subset_speckit"
-  SUBSET_DOCS_DEST="${TEMP_DIR}/_subset_docs"
   SUBSET_PROJECT_DEST="${TEMP_DIR}/_subset_project"
   MAKE_PATCH_DEST="${TEMP_DIR}/_make_patch"
   MAKE_REAPPLY_DEST="${TEMP_DIR}/_make_reapply"
   MAKE_REVERT_DEST="${TEMP_DIR}/_make_revert"
-  MAKE_MODULES_DEST="${TEMP_DIR}/_make_modules"
-  MAKE_LEGACY_DEST="${TEMP_DIR}/_make_legacy"
   MAKE_UNSUPPORTED_DEST="${TEMP_DIR}/_make_unsupported"
 
   mkdir -p "${DEFAULT_DEST}" "${REVERT_DEST}" "${GITIGNORE_DEST}" "${SUBSET_PROJECT_DEST}"
@@ -203,7 +199,6 @@ function test-apply-suite-setup() {
   (subset="prompts,agents" ./scripts/apply.sh "${SUBSET_PROMPTS_AGENTS_DEST}" > /dev/null 2>&1) &
   (subset=instructions python=true ./scripts/apply.sh "${SUBSET_INSTR_PY_DEST}" > /dev/null 2>&1) &
   (subset=speckit ./scripts/apply.sh "${SUBSET_SPECKIT_DEST}" > /dev/null 2>&1) &
-  (subset=docs ./scripts/apply.sh "${SUBSET_DOCS_DEST}" > /dev/null 2>&1) &
   (subset=project ./scripts/apply.sh "${SUBSET_PROJECT_DEST}" > /dev/null 2>&1) &
   (create-template-destination "${MAKE_PATCH_DEST}" && \
     ./scripts/apply.sh "${MAKE_PATCH_DEST}" > /dev/null 2>&1) &
@@ -215,11 +210,6 @@ function test-apply-suite-setup() {
   (create-template-destination "${MAKE_REVERT_DEST}" && \
     ./scripts/apply.sh "${MAKE_REVERT_DEST}" > /dev/null 2>&1 && \
     bash ./scripts/revert.sh --dest "${MAKE_REVERT_DEST}" > /dev/null 2>&1) &
-  (create-template-destination "${MAKE_MODULES_DEST}" modules && \
-    ./scripts/apply.sh "${MAKE_MODULES_DEST}" > /dev/null 2>&1) &
-  (create-template-destination "${MAKE_LEGACY_DEST}" && \
-    seed-legacy-loadout-make-integration "${MAKE_LEGACY_DEST}" && \
-    ./scripts/apply.sh "${MAKE_LEGACY_DEST}" > /dev/null 2>&1) &
   (create-template-destination "${MAKE_UNSUPPORTED_DEST}" && \
     printf '%s\n' 'help: # Print help @Others' > "${MAKE_UNSUPPORTED_DEST}/scripts/init.mk" && \
     ./scripts/apply.sh "${MAKE_UNSUPPORTED_DEST}" > /dev/null 2>&1) &
@@ -305,16 +295,16 @@ function test-apply-default-copies-expected-artefacts() {
   [[ -d "${d}/.specify/memory" ]] || return 1
   [[ -d "${d}/.specify/scripts/python" ]] || return 1
   [[ -d "${d}/.specify/templates" ]] || return 1
-  [[ -f "${d}/docs/adr/ADR-nnn_Any_Decision_Record_Template.md" ]] || return 1
-  [[ -f "${d}/docs/adr/Tech_Radar.md" ]] || return 1
-  cmp -s docs/adr/Technology_Recommendations.md "${d}/docs/adr/Technology_Recommendations.md" || return 1
+  [[ ! -e "${d}/docs/adr/ADR-nnn_Any_Decision_Record_Template.md" ]] || return 1
+  [[ ! -e "${d}/docs/adr/Tech_Radar.md" ]] || return 1
+  [[ ! -e "${d}/docs/adr/Technology_Recommendations.md" ]] || return 1
   [[ -f "${d}/.copilot/analysis/.gitignore" ]] || return 1
-  [[ "$(find "${d}/docs" -maxdepth 1 -mindepth 1 -type d | wc -l | tr -d ' ')" -eq 1 ]] || return 1
   # Repository-local excludes
   [[ ! -e "${d}/.gitignore" ]] || return 1
   local exclude_file
   exclude_file="$(destination-exclude-file "${d}")"
   grep -qF "loadout managed content" "${exclude_file}" || return 1
+  ! git -C "${d}" check-ignore -q .github/PULL_REQUEST_TEMPLATE.md || return 1
   # Hooks
   [[ "$(ls -A "${d}/.github/hooks")" == "workflow-mode.json" ]] || return 1
   cmp -s .github/hooks/workflow-mode.json "${d}/.github/hooks/workflow-mode.json" || return 1
@@ -482,29 +472,18 @@ function test-apply-clean-removes-previous-tech-files() {
   return 0
 }
 
-function test-apply-template-destination-installs-loadout-extension() {
+function test-apply-template-destination-installs-loadout-module() {
 
   local d="${MAKE_PATCH_DEST}"
   local exclude_file
   exclude_file="$(destination-exclude-file "${d}")"
-  grep -qxF "# loadout-managed: scripts/loadout.ext.mk" "${d}/scripts/loadout.ext.mk" || return 1
-  [[ ! -e "${d}/scripts/loadout.mk" ]] || return 1
-  # The template's init.mk loads the extension, so the Makefile stays untouched
+  grep -qxF "# loadout-managed: scripts/loadout.mk" "${d}/scripts/loadout.mk" || return 1
+  # The template's init.mk loads the module, so the Makefile stays untouched
   git -C "${d}" diff --quiet -- Makefile scripts/init.mk || return 1
-  grep -qxF "scripts/loadout.ext.mk" "${exclude_file}" || return 1
+  grep -qxF "scripts/loadout.mk" "${exclude_file}" || return 1
   make -C "${d}" -n workflow-status > /dev/null 2>&1 || return 1
   # The installed script reads the installed modes
   (cd "${d}" && ./scripts/hooks/workflow-mode.sh status) | grep -qxF "Workflow mode: superpowers (default)" || return 1
-  return 0
-}
-
-function test-apply-module-loader-destination-installs-loadout-extension() {
-
-  local d="${MAKE_MODULES_DEST}"
-  grep -qxF "# loadout-managed: scripts/loadout.ext.mk" "${d}/scripts/loadout.ext.mk" || return 1
-  # The template's module loader loads the extension, so neither file changes
-  git -C "${d}" diff --quiet -- Makefile scripts/init.mk || return 1
-  make -C "${d}" -n workflow-status > /dev/null 2>&1 || return 1
   return 0
 }
 
@@ -519,11 +498,8 @@ function test-apply-template-destination-keeps-template-owned-files() {
     [[ "${f##*/}" != "pull_request_template.md" ]] || return 1
   done
   grep -qxF "template-pr-template" "${d}/.github/PULL_REQUEST_TEMPLATE.md" || return 1
-  grep -qF "# .github/PULL_REQUEST_TEMPLATE.md" "${exclude_file}" || return 1
-  grep -qF "# .github/pull_request_template.md" "${exclude_file}" || return 1
   grep -qxF "template-adr-template" "${d}/docs/adr/ADR-nnn_Any_Decision_Record_Template.md" || return 1
   grep -qxF "template-technology-recommendations" "${d}/docs/adr/Technology_Recommendations.md" || return 1
-  grep -qF "# docs/adr/Technology_Recommendations.md" "${exclude_file}" || return 1
   # The tracked copilot-instructions.md is overwritten, and not ignored
   grep -qF "## Workflow mode" "${d}/.github/copilot-instructions.md" || return 1
   grep -qF "# .github/copilot-instructions.md" "${exclude_file}" || return 1
@@ -542,21 +518,39 @@ function test-apply-reapply-is-idempotent-on-template-destination() {
   return 0
 }
 
-function test-apply-migrates-legacy-loadout-make-integration() {
+function test-apply-skips-loadout-module-without-module-support() {
 
-  local d="${MAKE_LEGACY_DEST}"
+  local d="${MAKE_UNSUPPORTED_DEST}"
   [[ ! -e "${d}/scripts/loadout.mk" ]] || return 1
-  [[ -f "${d}/scripts/loadout.ext.mk" ]] || return 1
   git -C "${d}" diff --quiet -- Makefile || return 1
-  make -C "${d}" -n workflow-status > /dev/null 2>&1 || return 1
   return 0
 }
 
-function test-apply-skips-loadout-extension-without-ext-mk-support() {
+function test-apply-keeps-unmanaged-module() {
 
-  local d="${MAKE_UNSUPPORTED_DEST}"
-  [[ ! -e "${d}/scripts/loadout.ext.mk" ]] || return 1
-  git -C "${d}" diff --quiet -- Makefile || return 1
+  local d="${TEMP_DIR}/module-unmanaged"
+  create-template-destination "${d}" || return 1
+  printf '%s\n' 'workflow-status: ; @echo project-owned' > "${d}/scripts/loadout.mk"
+
+  subset=project ./scripts/apply.sh "${d}" > /dev/null || return 1
+  make -s -C "${d}" workflow-status | grep -qxF "project-owned" || return 1
+  bash scripts/revert.sh --dest "${d}" > /dev/null || return 1
+  make -s -C "${d}" workflow-status | grep -qxF "project-owned" || return 1
+  return 0
+}
+
+function test-apply-and-revert-keep-manually-included-module() {
+
+  local d="${TEMP_DIR}/module-manual-include"
+  create-template-destination "${d}" || return 1
+  printf '%s\n' '# loadout-managed: scripts/loadout.mk' \
+    'workflow-status: ; @echo manual' > "${d}/scripts/loadout.mk"
+  printf '%s\n' 'include scripts/loadout.mk' >> "${d}/Makefile"
+
+  subset=project ./scripts/apply.sh "${d}" > /dev/null || return 1
+  grep -qxF 'workflow-status: ; @echo manual' "${d}/scripts/loadout.mk" || return 1
+  bash scripts/revert.sh --dest "${d}" > /dev/null || return 1
+  grep -qxF 'workflow-status: ; @echo manual' "${d}/scripts/loadout.mk" || return 1
   return 0
 }
 
@@ -586,7 +580,7 @@ function test-revert-removes-all-managed-artefacts() {
 function test-revert-restores-template-destination-to-clean-state() {
 
   local d="${MAKE_REVERT_DEST}"
-  [[ ! -e "${d}/scripts/loadout.ext.mk" ]] || return 1
+  [[ ! -e "${d}/scripts/loadout.mk" ]] || return 1
   grep -qxF "# template-copilot-instructions" "${d}/.github/copilot-instructions.md" || return 1
   [[ -z "$(git -C "${d}" status --porcelain --untracked-files=all)" ]] || return 1
   return 0
@@ -621,12 +615,7 @@ function test-apply-respects-git-tracked-destination-owned-files() {
   # Pre-existing, git-tracked files are left untouched, not overwritten.
   grep -q "custom-owned-pr-template" "${d}/.github/pull_request_template.md" || return 1
   grep -q "custom-owned-adr-template" "${d}/docs/adr/ADR-nnn_Any_Decision_Record_Template.md" || return 1
-  # Their .gitignore entries are commented out for this destination only.
-  grep -qF "# .github/pull_request_template.md" "${exclude_file}" || return 1
-  grep -qF "# .github/PULL_REQUEST_TEMPLATE.md" "${exclude_file}" || return 1
-  grep -qF "# docs/adr/ADR-nnn_Any_Decision_Record_Template.md" "${exclude_file}" || return 1
   grep -qx "custom-owned-technology-recommendations" "${d}/docs/adr/Technology_Recommendations.md" || return 1
-  grep -qF "# docs/adr/Technology_Recommendations.md" "${exclude_file}" || return 1
   grep -qx '{"hooks":{"team":true}}' "${d}/.github/hooks/workflow-mode.json" || return 1
   grep -qF "# .github/hooks/workflow-mode.json" "${exclude_file}" || return 1
   # A skill directory the destination tracks is its own, even under a
@@ -634,17 +623,14 @@ function test-apply-respects-git-tracked-destination-owned-files() {
   grep -qx "team-owned-skill" "${d}/.github/skills/repository-template/SKILL.md" || return 1
   # An owned lower-case template is not duplicated
   [[ "$(list-pr-templates "${d}/.github")" == "pull_request_template.md" ]] || return 1
-  # Tech_Radar.md is not in the conditionally-owned set, so it stays managed.
-  [[ -f "${d}/docs/adr/Tech_Radar.md" ]] || return 1
-  grep -qF "docs/adr/Tech_Radar.md" "${exclude_file}" || return 1
-  ! grep -qF "# docs/adr/Tech_Radar.md" "${exclude_file}" || return 1
+  [[ ! -e "${d}/docs/adr/Tech_Radar.md" ]] || return 1
   return 0
 }
 
 function test-revert-respects-destination-owned-adr-template() {
 
   local d="${OWNED_REVERT_DEST}"
-  # Owned files survive revert; Tech_Radar.md (unowned) is removed as usual.
+  # Owned files survive revert.
   grep -q "custom-owned-pr-template" "${d}/.github/pull_request_template.md" || return 1
   grep -q "custom-owned-adr-template" "${d}/docs/adr/ADR-nnn_Any_Decision_Record_Template.md" || return 1
   grep -qx "custom-owned-technology-recommendations" "${d}/docs/adr/Technology_Recommendations.md" || return 1
@@ -787,16 +773,48 @@ function test-apply-subset-speckit-only-narrows-prompts() {
   return 0
 }
 
-function test-apply-subset-docs-only() {
+function test-apply-rejects-removed-docs-subset() {
 
-  local d="${SUBSET_DOCS_DEST}"
-  [[ -f "${d}/docs/adr/ADR-nnn_Any_Decision_Record_Template.md" ]] || return 1
-  [[ -f "${d}/docs/adr/Tech_Radar.md" ]] || return 1
-  [[ -f "${d}/docs/adr/Technology_Recommendations.md" ]] || return 1
-  [[ "$(find "${d}/docs" -maxdepth 1 -mindepth 1 -type d | wc -l | tr -d ' ')" -eq 1 ]] || return 1
-  [[ ! -d "${d}/.copilot" ]] || return 1
-  [[ ! -d "${d}/.github/agents" ]] || return 1
-  [[ ! -d "${d}/.github/prompts" ]] || return 1
+  local output selection
+  for selection in docs agents,docs all,docs; do
+    output=$(subset="${selection}" ./scripts/apply.sh "${TEMP_DIR}/removed-docs" 2>&1) && return 1
+    grep -qF "invalid subset value 'docs'" <<< "${output}" || return 1
+    [[ ! -e "${TEMP_DIR}/removed-docs" ]] || return 1
+  done
+  return 0
+}
+
+function test-apply-and-revert-preserve-untracked-template-docs() {
+
+  local d="${TEMP_DIR}/untracked-template-docs"
+  mkdir -p "${d}/docs/adr"
+  git -C "${d}" init -q
+  printf '%s\n' 'destination template' > "${d}/docs/adr/ADR-nnn_Any_Decision_Record_Template.md"
+  printf '%s\n' 'destination recommendations' > "${d}/docs/adr/Technology_Recommendations.md"
+
+  clean=true ./scripts/apply.sh "${d}" > /dev/null || return 1
+  grep -qxF 'destination template' "${d}/docs/adr/ADR-nnn_Any_Decision_Record_Template.md" || return 1
+  grep -qxF 'destination recommendations' "${d}/docs/adr/Technology_Recommendations.md" || return 1
+  ! git -C "${d}" -c core.excludesFile=/dev/null check-ignore -q --no-index \
+    docs/adr/ADR-nnn_Any_Decision_Record_Template.md || return 1
+  ! git -C "${d}" -c core.excludesFile=/dev/null check-ignore -q --no-index \
+    docs/adr/Technology_Recommendations.md || return 1
+  bash scripts/revert.sh --dest "${d}" > /dev/null || return 1
+  grep -qxF 'destination template' "${d}/docs/adr/ADR-nnn_Any_Decision_Record_Template.md" || return 1
+  grep -qxF 'destination recommendations' "${d}/docs/adr/Technology_Recommendations.md" || return 1
+  return 0
+}
+
+function test-apply-and-revert-preserve-destination-tech-radar() {
+
+  local d="${TEMP_DIR}/destination-tech-radar"
+  mkdir -p "${d}/docs/adr"
+  printf '%s\n' 'destination radar' > "${d}/docs/adr/Tech_Radar.md"
+
+  ./scripts/apply.sh "${d}" > /dev/null || return 1
+  grep -qxF 'destination radar' "${d}/docs/adr/Tech_Radar.md" || return 1
+  bash scripts/revert.sh --dest "${d}" > /dev/null || return 1
+  grep -qxF 'destination radar' "${d}/docs/adr/Tech_Radar.md" || return 1
   return 0
 }
 
@@ -911,12 +929,9 @@ function list-pr-templates() {
 # Create a git repository shaped like a repository-template destination.
 # Arguments (provided as function parameters):
 #   $1=[destination directory path]
-#   $2=[scripts/init.mk loader: 'ext-mk' for the '*.ext.mk' include of older
-#       templates, 'modules' for the '*.mk' module loader], default is 'ext-mk'
 function create-template-destination() {
 
   local dest="$1"
-  local loader="${2:-ext-mk}"
 
   mkdir -p "${dest}/scripts" "${dest}/.github" "${dest}/docs/adr"
 
@@ -931,13 +946,10 @@ function create-template-destination() {
     printf '%s\n' 'help: # Print help @Others'
     printf '\t%s\n' "printf 'shared help\\n'"
     printf '\n'
-    if [[ "${loader}" == "modules" ]]; then
-      printf '%s\n' "INIT_MK_DIR := \$(patsubst %/,%,\$(dir \$(lastword \$(MAKEFILE_LIST))))"
-      printf '%s\n' "include-once = \$(if \$(filter \$1,\$(INCLUDED_ONCE)),,\$(eval INCLUDED_ONCE += \$1)\$(eval include \$(INIT_MK_DIR)/\$1))"
-      printf '%s\n' "\$(foreach module,\$(patsubst \$(INIT_MK_DIR)/%,%,\$(sort \$(shell find \"\$(INIT_MK_DIR)\" \\( -type f -o -type l \\) -name '*.mk' ! -name '*.lib.mk' ! -path \"\$(INIT_MK_DIR)/init.mk\"))),\$(call include-once,\$(module)))"
-    else
-      printf '%s\n' "include \$(sort \$(shell find scripts \\( -type f -o -type l \\) -name '*.ext.mk'))"
-    fi
+    printf '%s\n' "INIT_MK_DIR := \$(patsubst %/,%,\$(dir \$(lastword \$(MAKEFILE_LIST))))"
+    printf '%s\n' "REPOSITORY_SCRIPTS_DIR := \$(abspath \$(INIT_MK_DIR))"
+    printf '%s\n' "include-once = \$(if \$(filter \$1,\$(INCLUDED_ONCE)),,\$(eval INCLUDED_ONCE += \$1)\$(eval include \$(INIT_MK_DIR)/\$1))"
+    printf '%s\n' "\$(foreach module,\$(patsubst \$(INIT_MK_DIR)/%,%,\$(sort \$(shell find \"\$(INIT_MK_DIR)\" \\( -type f -o -type l \\) -name '*.mk' ! -name '*.lib.mk' ! -path \"\$(INIT_MK_DIR)/init.mk\"))),\$(call include-once,\$(module)))"
   } > "${dest}/scripts/init.mk"
 
   printf '%s\n' '.version' '*.code-workspace' > "${dest}/.gitignore"
@@ -949,22 +961,6 @@ function create-template-destination() {
   git -C "${dest}" init -q
   git -C "${dest}" add -A
   git -C "${dest}" -c user.email="test@example.com" -c user.name="Loadout Test" -c commit.gpgsign=false commit -q -m "seed template destination"
-
-  return 0
-}
-
-# Add the untracked Makefile integration that older loadout versions installed.
-function seed-legacy-loadout-make-integration() {
-
-  local dest="$1"
-
-  printf '%s\n' '# loadout-managed: scripts/loadout.mk' 'legacy-target: ; @true' > "${dest}/scripts/loadout.mk"
-  sed -i.bak '/^include scripts\/init\.mk$/a\
-# >>> loadout managed makefile include - DO NOT EDIT BELOW THIS LINE >>>\
-include scripts/loadout.mk\
-# <<< loadout managed makefile include - DO NOT EDIT ABOVE THIS LINE <<<
-' "${dest}/Makefile"
-  rm -f "${dest}/Makefile.bak"
 
   return 0
 }

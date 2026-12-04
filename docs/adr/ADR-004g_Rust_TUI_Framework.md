@@ -374,7 +374,7 @@ a terminal-independent GUI framework is adopted instead.
 
 ## Notes 🔗
 
-- Tech Radar: `./Tech_Radar.md`
+- [Technology Recommendations](./Technology_Recommendations.md)
 - Related: ADR-004f (CLI argument parsing: `clap`)
 - Related: ADR-004e (Logging: `tracing`)
 - Related: ADR-001g (Python TUI framework: `textual`)

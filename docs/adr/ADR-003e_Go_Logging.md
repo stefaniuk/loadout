@@ -192,7 +192,7 @@ given the priority on developer experience and operational flexibility.
 
 ## Notes 🔗
 
-- Tech Radar: `./Tech_Radar.md`
+- [Technology Recommendations](./Technology_Recommendations.md)
 
 ## Actions ✅
 

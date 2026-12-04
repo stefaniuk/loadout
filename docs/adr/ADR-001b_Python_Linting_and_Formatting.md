@@ -149,7 +149,7 @@ built-in formatter. It keeps the toolchain simple and consistent.
 
 ## Notes 🔗
 
-- Tech Radar: `./Tech_Radar.md`
+- [Technology Recommendations](./Technology_Recommendations.md)
 
 ## Actions ✅
 

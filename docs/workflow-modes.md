@@ -50,8 +50,9 @@ repository, next to the skills.
     project, which `make apply` never touches
   - [`workflow-mode.json`](../.github/hooks/workflow-mode.json): registers the
     hooks
-  - [`loadout.ext.mk`](../scripts/loadout.ext.mk): make targets, loaded by the
-    repository-template `scripts/init.mk`
+  - [`loadout.mk`](../scripts/loadout.mk): make targets, loaded by the
+    repository-template `scripts/init.mk`. Apply installs it only when the
+    destination discovers ordinary `*.mk` modules.
 - Tests
   - [`workflow-mode.test.sh`](../scripts/hooks/tests/workflow-mode.test.sh)
 

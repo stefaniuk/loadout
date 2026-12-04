@@ -179,7 +179,7 @@ structured logging with good fan-out support and modern ecosystem adoption.
 
 ## Notes 🔗
 
-- Tech Radar: `./Tech_Radar.md`
+- [Technology Recommendations](./Technology_Recommendations.md)
 
 ## Actions ✅
 

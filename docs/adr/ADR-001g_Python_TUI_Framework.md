@@ -281,7 +281,7 @@ a terminal-independent GUI framework is adopted instead.
 
 ## Notes 🔗
 
-- Tech Radar: `./Tech_Radar.md`
+- [Technology Recommendations](./Technology_Recommendations.md)
 - Related: ADR-001f (CLI argument parsing: `typer` + `rich`)
 - Textual documentation: [textual.textualize.io](https://textual.textualize.io/)
 - Textual GitHub:

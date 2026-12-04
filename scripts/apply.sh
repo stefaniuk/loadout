@@ -16,7 +16,7 @@ set -euo pipefail
 #                           # before copying, default is 'false'
 #   subset=<csv>            # Restrict copy to named categories
 #                           # (comma-separated). Valid tokens: agents, hooks,
-#                           # instructions, prompts, skills, specify, docs,
+#                           # instructions, prompts, skills, specify,
 #                           # project, speckit, all
 #                           # Omitted or 'all' preserves the default
 #                           # full-copy behaviour byte-for-byte.
@@ -56,18 +56,13 @@ set -euo pipefail
 #     removing the hook files older loadout versions installed unless the
 #     destination tracks them or git cannot tell, and moving a workflow mode
 #     chosen with an older loadout to where the script reads it
-#   - scripts/loadout.ext.mk for downstream repos whose repository-template
-#     scripts/init.mk loads '*.ext.mk' files or every '*.mk' module, replacing
-#     the scripts/loadout.mk and Makefile include block that older loadout
-#     versions installed
+#   - scripts/loadout.mk for downstream repos whose repository-template
+#     scripts/init.mk loads '*.mk' modules
 #   - PULL_REQUEST_TEMPLATE.md (if no pull request template is present in any
 #     letter case)
 #   - constitution.md
 #   - .specify/scripts/python
 #   - .specify/templates
-#   - ADR-nnn_Any_Decision_Record_Template.md
-#   - Technology_Recommendations.md
-#   - Tech_Radar.md
 #   - .copilot/analysis/.gitignore
 #   - Repository-local ignore rules in Git's info/exclude file
 #     (managed section with begin/end markers; also removes the old managed
@@ -101,16 +96,13 @@ COPILOT_SKILLS_DIR="${REPO_ROOT}/.github/skills"
 COPILOT_INSTRUCTIONS_MD_FILE="${REPO_ROOT}/.github/copilot-instructions.md"
 HOOK_SCRIPTS_DIR="${REPO_ROOT}/scripts/hooks"
 WORKFLOW_MODE_HOOK="${REPO_ROOT}/${WORKFLOW_MODE_HOOK_PATH}"
-LOADOUT_MAKEFILE_MODULE="${REPO_ROOT}/scripts/loadout.ext.mk"
+LOADOUT_MAKEFILE_MODULE="${REPO_ROOT}/scripts/loadout.mk"
 
 SPECIFY_MEMORY="${REPO_ROOT}/.specify/memory"
 SPECIFY_SCRIPTS_PYTHON="${REPO_ROOT}/.specify/scripts/python"
 SPECIFY_TEMPLATES="${REPO_ROOT}/.specify/templates"
 
 PULL_REQUEST_TEMPLATE="${REPO_ROOT}/.github/PULL_REQUEST_TEMPLATE.md"
-ADR_TEMPLATE="${REPO_ROOT}/docs/adr/ADR-nnn_Any_Decision_Record_Template.md"
-ADR_TECHNOLOGY_RECOMMENDATIONS="${REPO_ROOT}/docs/adr/Technology_Recommendations.md"
-ADR_TECH_RADAR="${REPO_ROOT}/docs/adr/Tech_Radar.md"
 COPILOT_ANALYSIS_DIR="${REPO_ROOT}/.copilot/analysis"
 GITIGNORE_LOADOUT="${REPO_ROOT}/.gitignore.loadout"
 
@@ -127,7 +119,7 @@ DEFAULT_TEMPLATES=("Makefile.template" "Dockerfile.template" "compose.yaml.templ
 ALL_TECHS=("python" "typescript" "go" "reactjs" "rust" "terraform" "tauri" "playwright")
 
 # Valid subset selector tokens (closed set).
-SUBSET_VALID_TOKENS=("agents" "hooks" "instructions" "prompts" "skills" "specify" "docs" "project" "speckit" "all")
+SUBSET_VALID_TOKENS=("agents" "hooks" "instructions" "prompts" "skills" "specify" "project" "speckit" "all")
 
 # Subset category flags - populated by parse-subset. Default (no subset)
 # enables all.
@@ -137,7 +129,6 @@ SUBSET_INSTRUCTIONS=true
 SUBSET_PROMPTS=true
 SUBSET_SKILLS=true
 SUBSET_SPECIFY=true
-SUBSET_DOCS=true
 SUBSET_PROJECT=true
 SUBSET_SPECKIT=true
 # True only when subset was explicitly set (gates observability messages).
@@ -290,7 +281,6 @@ function parse-subset() {
   SUBSET_PROMPTS=false
   SUBSET_SKILLS=false
   SUBSET_SPECIFY=false
-  SUBSET_DOCS=false
   SUBSET_PROJECT=false
   SUBSET_SPECKIT=false
 
@@ -321,7 +311,7 @@ function parse-subset() {
       fi
     done
     if [[ "${valid}" != "true" ]]; then
-      echo "[apply] ERROR: invalid subset value '${lc}'. Valid values: agents, hooks, instructions, prompts, skills, specify, docs, project, speckit, all." >&2
+      echo "[apply] ERROR: invalid subset value '${lc}'. Valid values: agents, hooks, instructions, prompts, skills, specify, project, speckit, all." >&2
       exit 1
     fi
     seen="${seen}${lc} "
@@ -334,7 +324,6 @@ function parse-subset() {
     SUBSET_PROMPTS=true
     SUBSET_SKILLS=true
     SUBSET_SPECIFY=true
-    SUBSET_DOCS=true
     SUBSET_PROJECT=true
     SUBSET_SPECKIT=true
     return 0
@@ -346,7 +335,6 @@ function parse-subset() {
   [[ "${seen}" == *" prompts "* ]] && SUBSET_PROMPTS=true
   [[ "${seen}" == *" skills "* ]] && SUBSET_SKILLS=true
   [[ "${seen}" == *" specify "* ]] && SUBSET_SPECIFY=true
-  [[ "${seen}" == *" docs "* ]] && SUBSET_DOCS=true
   [[ "${seen}" == *" project "* ]] && SUBSET_PROJECT=true
   [[ "${seen}" == *" speckit "* ]] && SUBSET_SPECKIT=true
 
@@ -431,11 +419,6 @@ function copy-shared-resources() {
     copy-pull-request-template "${destination}"
   else
     subset-skip "pull-request-template"
-  fi
-  if [[ "${SUBSET_DOCS}" == "true" ]]; then
-    copy-adr-template "${destination}"
-  else
-    subset-skip "docs"
   fi
   if [[ "${SUBSET_PROJECT}" == "true" ]]; then
     copy-copilot-analysis "${destination}"
@@ -523,9 +506,8 @@ function copilot-clean-directories() {
   return 0
 }
 
-# Copy scripts/loadout.ext.mk to a destination whose repository-template
-# scripts/init.mk loads it, after removing the Makefile integration that older
-# loadout versions installed.
+# Copy scripts/loadout.mk to a destination whose repository-template
+# scripts/init.mk loads it.
 # Arguments (provided as function parameters):
 #   $1=[destination directory path]
 function copy-loadout-make-integration() {
@@ -534,8 +516,8 @@ function copy-loadout-make-integration() {
   local dest_makefile="${dest}/Makefile"
   local dest_loadout_module="${dest}/${LOADOUT_MAKEFILE_MODULE_PATH}"
 
-  if ! destination-loads-make-extensions "${dest}"; then
-    print-info "Skipping ${LOADOUT_MAKEFILE_MODULE_PATH} (destination does not have repository-template Makefile + scripts/init.mk that loads '*.ext.mk' files or '*.mk' modules)"
+  if ! destination-loads-make-modules "${dest}"; then
+    print-info "Skipping ${LOADOUT_MAKEFILE_MODULE_PATH} (destination does not load '*.mk' modules)"
     return 0
   fi
 
@@ -544,9 +526,8 @@ function copy-loadout-make-integration() {
     return 0
   fi
 
-  remove-legacy-loadout-make-integration "${dest}"
-  if makefile-includes-unmanaged "${dest_makefile}" "${LEGACY_LOADOUT_MAKEFILE_MODULE_PATH}"; then
-    print-info "Skipping ${LOADOUT_MAKEFILE_MODULE_PATH} (${dest_makefile} includes ${LEGACY_LOADOUT_MAKEFILE_MODULE_PATH}, remove that include to update)"
+  if makefile-includes-path "${dest_makefile}" "${LOADOUT_MAKEFILE_MODULE_PATH}"; then
+    print-info "Skipping ${LOADOUT_MAKEFILE_MODULE_PATH} (destination Makefile includes a loadout module by hand)"
     return 0
   fi
 
@@ -557,12 +538,10 @@ function copy-loadout-make-integration() {
 }
 
 # Check whether a destination has the repository-template root Makefile and a
-# scripts/init.mk that loads scripts/loadout.ext.mk. Older templates include
-# every '*.ext.mk' file under scripts/. Newer ones load every '*.mk' module
-# there except '*.lib.mk' libraries.
+# scripts/init.mk that discovers '*.mk' modules.
 # Arguments (provided as function parameters):
 #   $1=[destination directory path]
-function destination-loads-make-extensions() {
+function destination-loads-make-modules() {
 
   local dest="$1"
   local dest_makefile="${dest}/Makefile"
@@ -576,8 +555,7 @@ function destination-loads-make-extensions() {
     return 1
   fi
 
-  if ! grep -Eq "^[[:space:]]*-?include[[:space:]].*\*\.ext\.mk" "${dest_init_mk}" && \
-    ! grep -Eq "^[[:space:]]*[$][(]foreach[[:space:]]+module,.*-name[[:space:]]+'\*\.mk'.*include-once" "${dest_init_mk}"; then
+  if ! grep -Eq "^[[:space:]]*[$][(]foreach[[:space:]]+module,.*-name[[:space:]]+'\*\.mk'.*include-once" "${dest_init_mk}"; then
     return 1
   fi
 
@@ -889,36 +867,6 @@ function copy-specify-templates() {
   cp -R "${SPECIFY_TEMPLATES}/". "${dest}/"
 }
 
-# Copy ADR template files to the destination.
-# Arguments (provided as function parameters):
-#   $1=[destination directory path]
-function copy-adr-template() {
-
-  local destination="$1"
-  local dest="${destination}/docs/adr"
-  mkdir -p "${dest}"
-
-  if is-destination-owned "${destination}" "docs/adr/ADR-nnn_Any_Decision_Record_Template.md"; then
-    print-info "Skipping ADR-nnn_Any_Decision_Record_Template.md (destination-owned; tracked in destination git history)"
-  else
-    print-info "Copying ADR-nnn_Any_Decision_Record_Template.md to ${dest}"
-    cp "${ADR_TEMPLATE}" "${dest}/"
-  fi
-
-  # The ADR template links the technology recommendations
-  if is-destination-owned "${destination}" "docs/adr/Technology_Recommendations.md"; then
-    print-info "Skipping Technology_Recommendations.md (destination-owned; tracked in destination git history)"
-  else
-    print-info "Copying Technology_Recommendations.md to ${dest}"
-    cp "${ADR_TECHNOLOGY_RECOMMENDATIONS}" "${dest}/"
-  fi
-
-  print-info "Copying Tech_Radar.md to ${dest}"
-  cp "${ADR_TECH_RADAR}" "${dest}/"
-
-  return 0
-}
-
 # Copy the tracked .copilot/analysis scaffold to the destination.
 # Arguments (provided as function parameters):
 #   $1=[destination directory path]
@@ -1048,7 +996,7 @@ Other options:
     clean=true              Remove destination directories before copying
     subset=<csv>            Restrict copy to named categories (comma-separated).
                             Valid tokens: agents, hooks, instructions, prompts,
-                            skills, specify, docs, project, speckit, all.
+                            skills, specify, project, speckit, all.
                             Omitted or 'all' preserves full-copy behaviour.
     VERBOSE=true            Show all executed commands
 
@@ -1058,14 +1006,12 @@ Always copied (default/glue layer):
       .github/hooks/workflow-mode.json, removing the hook files older
       loadout versions installed unless the destination tracks them or git
       cannot tell
-    scripts/loadout.ext.mk for downstream repos whose repository-template
-      scripts/init.mk loads '*.ext.mk' files or every '*.mk' module
+    scripts/loadout.mk for downstream repos whose repository-template
+      scripts/init.mk loads '*.mk' modules
     Default skills: enforcement-audit, architecture-docs, code-review, spec-consolidation, system-documentation
     Spec-kit agents, prompts, templates and constitution
     Shell, Docker, Makefile instructions and prompts
-    .copilot/analysis/.gitignore, ADR template, Technology_Recommendations.md,
-    Tech_Radar.md
-    managed rules in Git's info/exclude file
+    .copilot/analysis/.gitignore, managed rules in Git's info/exclude file
     (also removes the legacy managed .gitignore section)
 
 Examples:

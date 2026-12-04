@@ -146,7 +146,7 @@ good ecosystem adoption, making it the best default for this repo.
 
 ## Notes 🔗
 
-- Tech Radar: `./Tech_Radar.md`
+- [Technology Recommendations](./Technology_Recommendations.md)
 - Node.js downloads: <https://nodejs.org/en/download>
 - TypeScript releases: <https://www.typescriptlang.org/download>
 

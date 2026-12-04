@@ -167,7 +167,7 @@ native Go fuzzing kept alongside it for coverage-guided exploration.
 
 ## Notes 🔗
 
-- Tech Radar: `./Tech_Radar.md`
+- [Technology Recommendations](./Technology_Recommendations.md)
 
 ## Actions ✅
 

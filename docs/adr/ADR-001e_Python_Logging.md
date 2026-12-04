@@ -186,7 +186,7 @@ supports multi-sink patterns with minimal friction.
 
 ## Notes 🔗
 
-- Tech Radar: `./Tech_Radar.md`
+- [Technology Recommendations](./Technology_Recommendations.md)
 
 ## Actions ✅
 

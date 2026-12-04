@@ -335,7 +335,7 @@ a terminal-independent GUI framework is adopted instead.
 
 ## Notes 🔗
 
-- Tech Radar: `./Tech_Radar.md`
+- [Technology Recommendations](./Technology_Recommendations.md)
 - Related: ADR-003f (CLI argument parsing: `cobra` + `fatih/color`)
 - Related: ADR-001g (Python TUI framework: `textual`)
 - Related: ADR-002g (TypeScript TUI framework: `ink`)

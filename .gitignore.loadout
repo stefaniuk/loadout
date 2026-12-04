@@ -34,7 +34,7 @@ scripts/hooks/
 .github/hooks/workflow-mode.json
 
 # Workflow configuration scripts
-scripts/loadout.ext.mk
+scripts/loadout.mk
 
 # ------------------------------------------------------------------------------
 # GitHub Spec Kit framework
@@ -48,20 +48,3 @@ scripts/loadout.ext.mk
 
 # Templates
 .specify/templates/
-
-# ------------------------------------------------------------------------------
-# Documentation
-# ------------------------------------------------------------------------------
-
-# Pull request template - entries are commented out per-destination if the file
-# is already tracked in that repo's git history. The lower-case name is the one
-# older loadout versions used.
-.github/PULL_REQUEST_TEMPLATE.md
-.github/pull_request_template.md
-
-# ADR template and the technology recommendations it links - entries are
-# commented out per-destination if the file is already tracked in that repo's
-# git history.
-docs/adr/ADR-nnn_Any_Decision_Record_Template.md
-docs/adr/Technology_Recommendations.md
-docs/adr/Tech_Radar.md

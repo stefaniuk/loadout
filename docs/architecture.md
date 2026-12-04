@@ -215,7 +215,7 @@ flowchart TD
 > **Optional pack.** The spec-kit lifecycle is packaged as an optional
 > **speckit** plugin pack. Teams that do not use spec-kit can install just the
 > core pack via
-> `make apply dest=… subset=agents,hooks,instructions,prompts,skills,docs,project`
+> `make apply dest=… subset=agents,hooks,instructions,prompts,skills,project`
 > (omitting `speckit` and `specify`). See
 > [conventions.md#plugin-packs](conventions.md#plugin-packs) for the full
 > boundary.

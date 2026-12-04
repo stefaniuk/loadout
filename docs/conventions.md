@@ -93,8 +93,10 @@ raise an ADR when a change affects:
 
 Language-pack ADR clusters are numbered by language (ADR-001 python, ADR-002
 typescript, ADR-003 go, ADR-004 rust) with letter suffixes for sub-topics
-(dependency management, linting, testing, etc.). Consult the
-[Tech Radar](adr/Tech_Radar.md) before introducing a new tool.
+(dependency management, linting, testing, etc.). Consult the current internal
+NHS Tech Radar and the template's
+[Technology Recommendations](adr/Technology_Recommendations.md) before
+introducing a new tool.
 
 ## Discovery
 
@@ -192,8 +194,7 @@ description: "Python Engineering Instructions (CLI + API, framework-agnostic)"
 ```yaml
 ---
 agent: agent
-argument-hint:
-  "Optional: target paths/files to audit (defaults to whole repository)"
+argument-hint: "Optional: target paths/files to audit (defaults to whole repository)"
 description: Enforce repository-wide compliance with python.instructions.md
 ---
 ```
@@ -295,9 +296,11 @@ duplicate them here.
       **pack class**?
 - [ ] Does it materially alter **governance, quality gates, or TDD policy**?
 
-For tooling choices inside a language pack, consult the
-[Tech Radar](adr/Tech_Radar.md) first and use the per-language ADR cluster
-numbering (ADR-001 python, ADR-002 typescript, ADR-003 go, ADR-004 rust).
+For tooling choices inside a language pack, consult the current internal NHS
+Tech Radar and the template's
+[Technology Recommendations](adr/Technology_Recommendations.md). Use the
+per-language ADR cluster numbering (ADR-001 python, ADR-002 typescript,
+ADR-003 go, ADR-004 rust).
 
 ## Instruction precedence and merge semantics
 
@@ -387,11 +390,11 @@ not have.
 
 ### Recommended profiles
 
-| Profile                   | Command                                                                          |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| Full install (default)    | `make apply dest=…`                                                              |
-| Spec-kit only             | `make apply dest=… subset=speckit`                                               |
-| Non-spec-kit core (today) | `make apply dest=… subset=agents,hooks,instructions,prompts,skills,docs,project` |
+| Profile                   | Command                                                                     |
+| ------------------------- | --------------------------------------------------------------------------- |
+| Full install (default)    | `make apply dest=…`                                                         |
+| Spec-kit only             | `make apply dest=… subset=speckit`                                          |
+| Non-spec-kit core (today) | `make apply dest=… subset=agents,hooks,instructions,prompts,skills,project` |
 
 The "non-spec-kit core" profile uses chained category tokens to omit `speckit`
 and `specify`. A single `core` shorthand is not implemented today because it

@@ -157,7 +157,7 @@ unnecessary operational burden.
 
 ## Notes 🔗
 
-- Tech Radar: `./Tech_Radar.md`
+- [Technology Recommendations](./Technology_Recommendations.md)
 - Go downloads: <https://go.dev/dl/>
 
 ## Actions ✅

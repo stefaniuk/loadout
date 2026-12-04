@@ -10,7 +10,7 @@ set -euo pipefail
 # per worktree, so an agent does not mix the skills of two ways of working. The
 # script is registered as a Copilot command hook in
 # '.github/hooks/workflow-mode.json', and the 'workflow-*' make targets in
-# 'scripts/loadout.ext.mk' run its other commands.
+# 'scripts/loadout.mk' run its other commands.
 #
 # Usage:
 #   $ ./scripts/hooks/workflow-mode.sh status

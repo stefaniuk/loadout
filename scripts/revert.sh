@@ -178,25 +178,6 @@ function revert-shared-resources() {
     rm -rf "${dest:?}/.specify"
   fi
 
-  # Remove the ADR template and the technology recommendations it links, unless
-  # the destination owns them in its own git history
-  local adr_rel
-  for adr_rel in "docs/adr/ADR-nnn_Any_Decision_Record_Template.md" "docs/adr/Technology_Recommendations.md"; do
-    [[ -f "${dest}/${adr_rel}" ]] || continue
-    if is-destination-owned "${dest}" "${adr_rel}"; then
-      print-info "Skipping ${dest}/${adr_rel} (destination-owned; tracked in destination git history)"
-    else
-      print-info "Removing ${dest}/${adr_rel}"
-      rm -f "${dest:?}/${adr_rel}"
-    fi
-  done
-
-  # Remove Tech Radar (always loadout-managed)
-  if [[ -f "${dest}/docs/adr/Tech_Radar.md" ]]; then
-    print-info "Removing ${dest}/docs/adr/Tech_Radar.md"
-    rm -f "${dest}/docs/adr/Tech_Radar.md"
-  fi
-
   # Remove .copilot/analysis directory if empty or only contains .gitignore.
   if [[ -d "${dest}/.copilot/analysis" ]]; then
     local analysis_contents
@@ -250,8 +231,7 @@ function revert-tracked-overwritten-paths() {
   return 0
 }
 
-# Remove the loadout Makefile integration from a downstream repository,
-# including the one that older loadout versions installed.
+# Remove the loadout Makefile module from a downstream repository.
 # Arguments:
 #   $1=[destination directory path]
 function revert-loadout-make-integration() {
@@ -259,12 +239,12 @@ function revert-loadout-make-integration() {
   local dest="$1"
   local dest_loadout_module="${dest}/${LOADOUT_MAKEFILE_MODULE_PATH}"
 
-  if [[ -f "${dest_loadout_module}" ]] && grep -qxF "${LOADOUT_MAKEFILE_FILE_MARKER}" "${dest_loadout_module}"; then
+  if [[ -f "${dest_loadout_module}" ]] && \
+    grep -qxF "${LOADOUT_MAKEFILE_FILE_MARKER}" "${dest_loadout_module}" && \
+    ! makefile-includes-path "${dest}/Makefile" "${LOADOUT_MAKEFILE_MODULE_PATH}"; then
     print-info "Removing ${dest_loadout_module}"
     rm -f "${dest_loadout_module}"
   fi
-
-  remove-legacy-loadout-make-integration "${dest}"
 
   return 0
 }

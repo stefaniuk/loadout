@@ -32,7 +32,6 @@ IMPORT_PATHS=(
   ".specify/scripts/python"
   ".specify/templates"
   "docs/adr/ADR-nnn_Any_Decision_Record_Template.md"
-  "docs/adr/Tech_Radar.md"
   "docs/adr/Technology_Recommendations.md"
   ".github/hooks/workflow-mode.json"
   "scripts/hooks"
@@ -58,7 +57,8 @@ function main() {
     test-import-new-true-imports-new-files \
     test-import-new-false-does-not-import-new-files \
     test-import-ignores-retired-repository-template-skill \
-    test-import-skips-destination-owned-adr-template \
+    test-import-ignores-template-docs \
+    test-import-ignores-destination-tech-radar \
     test-import-detects-and-round-trips-workflow-scripts \
   )
 
@@ -236,25 +236,41 @@ function test-import-ignores-retired-repository-template-skill() {
   return 0
 }
 
-function test-import-skips-destination-owned-adr-template() {
+function test-import-ignores-template-docs() {
 
-  local dest repo
+  local dest repo output
   dest=$(make-dest "owned-adr-template")
   repo=$(make-repo "owned-adr-template")
-  local adr_rel="docs/adr/ADR-nnn_Any_Decision_Record_Template.md"
+  echo "# destination customised ADR template" >> "${dest}/docs/adr/ADR-nnn_Any_Decision_Record_Template.md"
+  echo "# destination customised recommendations" >> "${dest}/docs/adr/Technology_Recommendations.md"
 
-  echo "# destination customised ADR template" >> "${dest}/${adr_rel}"
-  git -C "${dest}" init -q
-  git -C "${dest}" add -A
-  git -C "${dest}" -c user.email="test@example.com" -c user.name="Loadout Test" commit -q -m "seed"
-
-  local output
   output=$(LOADOUT_IMPORT_REPO_ROOT="${repo}" ./scripts/import.sh "${dest}" 2>&1)
-  ! echo "${output}" | grep -q "${adr_rel}" || return 1
+  ! grep -qF "ADR-nnn_Any_Decision_Record_Template.md" <<< "${output}" || return 1
+  ! grep -qF "Technology_Recommendations.md" <<< "${output}" || return 1
 
   LOADOUT_IMPORT_REPO_ROOT="${repo}" force=true new=true ./scripts/import.sh "${dest}" > /dev/null 2>&1
-  ! grep -q "destination customised ADR template" "${repo}/${adr_rel}" || return 1
+  ! grep -qF "destination customised ADR template" "${repo}/docs/adr/ADR-nnn_Any_Decision_Record_Template.md" || return 1
+  ! grep -qF "destination customised recommendations" "${repo}/docs/adr/Technology_Recommendations.md" || return 1
+  rm -f "${repo}/docs/adr/ADR-nnn_Any_Decision_Record_Template.md" \
+    "${repo}/docs/adr/Technology_Recommendations.md"
+  LOADOUT_IMPORT_REPO_ROOT="${repo}" force=true new=true ./scripts/import.sh "${dest}" > /dev/null 2>&1
+  [[ ! -e "${repo}/docs/adr/ADR-nnn_Any_Decision_Record_Template.md" ]] || return 1
+  [[ ! -e "${repo}/docs/adr/Technology_Recommendations.md" ]] || return 1
 
+  return 0
+}
+
+function test-import-ignores-destination-tech-radar() {
+
+  local dest repo output
+  dest=$(make-dest "destination-tech-radar")
+  repo=$(make-repo "destination-tech-radar")
+  printf '%s\n' 'destination radar' > "${dest}/docs/adr/Tech_Radar.md"
+
+  output=$(LOADOUT_IMPORT_REPO_ROOT="${repo}" ./scripts/import.sh "${dest}" 2>&1)
+  ! grep -qF "Tech_Radar.md" <<< "${output}" || return 1
+  LOADOUT_IMPORT_REPO_ROOT="${repo}" force=true new=true ./scripts/import.sh "${dest}" > /dev/null 2>&1
+  [[ ! -e "${repo}/docs/adr/Tech_Radar.md" ]] || return 1
   return 0
 }
 
@@ -317,7 +333,6 @@ function test-import-dry-run-detects-modifications-across-tracked-types() {
   echo "# Modified prompt" >> "${dest}/.github/prompts/enforce.shell.prompt.md"
   echo "# Modified setup script" >> "${dest}/.specify/scripts/python/setup_plan.py"
   echo "# Modified constitution" >> "${dest}/.specify/memory/constitution.md"
-  echo "# Modified recommendations" >> "${dest}/docs/adr/Technology_Recommendations.md"
 
   local output
   output=$(LOADOUT_IMPORT_REPO_ROOT="${repo}" ./scripts/import.sh "${dest}" 2>&1)
@@ -327,8 +342,7 @@ function test-import-dry-run-detects-modifications-across-tracked-types() {
   echo "${output}" | grep -q "enforce.shell.prompt.md" || return 1
   echo "${output}" | grep -q ".specify/scripts/python/setup_plan.py" || return 1
   echo "${output}" | grep -q "constitution.md" || return 1
-  echo "${output}" | grep -q "docs/adr/Technology_Recommendations.md" || return 1
-  echo "${output}" | grep -q "Changed files (6)" || return 1
+  echo "${output}" | grep -q "Changed files (5)" || return 1
 
   return 0
 }

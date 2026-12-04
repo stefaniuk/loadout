@@ -148,7 +148,7 @@ balance of consistency and correctness with minimal overhead.
 
 ## Notes 🔗
 
-- Tech Radar: `./Tech_Radar.md`
+- [Technology Recommendations](./Technology_Recommendations.md)
 
 ## Actions ✅
 

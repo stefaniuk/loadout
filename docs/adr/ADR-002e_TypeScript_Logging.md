@@ -184,7 +184,7 @@ structured logging, multi-sink output, and widespread adoption.
 
 ## Notes 🔗
 
-- Tech Radar: `./Tech_Radar.md`
+- [Technology Recommendations](./Technology_Recommendations.md)
 
 ## Actions ✅
 
